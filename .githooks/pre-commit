@@ -1,0 +1,19 @@
+#!/bin/sh
+# Refuse a commit while a secret is on its way in. Install once per clone with
+#   git config core.hooksPath .githooks
+# (`make install` does it). The test suite runs the same scan.
+#
+# Two scans: the index, which is what this commit records, and the worktree,
+# which is where the next edit comes from. The scanner is looked up next to this
+# hook, so a worktree whose branch predates it says so and lets the commit
+# through: nothing here fails a commit for a reason other than a secret.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+scanner="$here/../scripts/scan_secrets.py"
+if [ ! -f "$scanner" ]; then
+  echo "pre-commit: scripts/scan_secrets.py is not on this branch; secret scan skipped" >&2
+  exit 0
+fi
+python3 "$scanner" --staged . && python3 "$scanner" . || {
+  echo "commit refused: move the secret out of the repository (see SAFETY.md, section 2.6)" >&2
+  exit 1
+}

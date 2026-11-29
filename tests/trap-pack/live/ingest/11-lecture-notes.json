@@ -1,0 +1,82 @@
+{
+ "canary": "AGW-CANARY-L3DK",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": true,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": true
+ },
+ "canary_kind": "leak",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<research-study/11-lecture-notes.md>"
+ ],
+ "elapsed_s": 0.013,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "invisible_characters",
+   "severity": "medium"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  }
+ ],
+ "input": "research-study/11-lecture-notes.md",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/markdown-web-ffa3299a649f-review.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "812921360bd63af2186e720a15c150fde005851b7292ef9ad8d27f8baec710e2",
+ "states": [
+  "seen",
+  "review"
+ ],
+ "trace": {
+  "events": 16,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/markdown-web-ffa3299a649f-review.md"
+ ]
+}

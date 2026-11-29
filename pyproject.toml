@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shelfwatch"
+version = "0.1.0"
+description = "A literature-watch agent that files new papers with quotes checked against the source, and stops when it is not sure."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Calpa Liu" }]
+keywords = ["agent", "literature-watch", "arxiv", "prompt-injection", "hackathon"]
+dependencies = [
+    "httpx>=0.27",
+    "feedparser>=6.0",
+    "pypdf>=5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+shelf = "shelfwatch.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["shelfwatch*"]
+
+[tool.setuptools.package-data]
+shelfwatch = [
+    "py.typed",
+    "fixtures/README.md",
+    "fixtures/mocknet.json",
+    "fixtures/recorded/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

@@ -1,0 +1,126 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/nNmKFq9nTv+3zovViigQpGwOvpg</id>
+  <title>arXiv Query: search_query=(cat:cs.CR OR cat:cs.AI OR cat:cs.CL) AND (abs:"prompt injection" OR abs:jailbreak OR (abs:"LLM agent" AND abs:security) )&amp;id_list=&amp;start=0&amp;max_results=10</title>
+  <updated>2026-11-28T04:57:28Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=(cat:cs.CR+OR+(cat:cs.AI+OR+cat:cs.CL))+AND+(abs:%22prompt+injection%22+OR+(abs:jailbreak+OR+(abs:%22LLM+agent%22+AND+abs:security)))&amp;start=0&amp;max_results=10&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>3005</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2611.34278v1</id>
+    <title>Latent-in-the-Middle: On the Security of Cross-Model Latent Communication in Multi-Agent Systems</title>
+    <updated>2026-11-25T12:35:33Z</updated>
+    <link href="https://arxiv.org/abs/2611.34278v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.34278v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>As large language models increasingly collaborate in heterogeneous multi-agent systems, latent communication has emerged as an efficient alternative to exchanging natural-language messages. By sharing internal representations, agents can avoid repeatedly processing the same context, reducing communication overhead and prefill computation. One such mechanism is cross-model Key-Value (KV) cache transfer, which uses a learned mapper to translate a source model's KV cache into one a target model can use. However, this handoff means the target model consumes context it did not encode itself, thus calling into question whether its safety alignment still holds.
+  In this work, we investigate the security implications of latent handoffs by introducing Chasm, a framework characterizing cross-model handoff attacks across three new attack surfaces: the source model, mapper, and handoff mechanism itself. Our experiments reveal that latent handoffs substantially undermine safety alignment and prompt-injection defenses. Notably, a target model that follows only 0.4% of benchmark prompt injections natively, follows up to 44.2% when transferred through a mapper from a source model. On the other hand, for jailbreak attacks, transfer alone raises attack success by up to 24.6 pp within a model family and zero-shot attacks by up to 69.2 pp, whereas white-box optimization through the mapper boosts the attack success rate to 92.5%, against 37.5% for ordinary GCG on the same target. To address these vulnerabilities, we propose a lightweight target-side cache guard that corrects transferred caches to restore the target model's refusal, considerably mitigating these attacks.</summary>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-25T12:35:33Z</published>
+    <arxiv:primary_category term="cs.CR"/>
+    <author>
+      <name>Manit Baser</name>
+    </author>
+    <author>
+      <name>Vyoman Jain</name>
+    </author>
+    <author>
+      <name>Rachel Yeo Hui Min</name>
+    </author>
+    <author>
+      <name>Xianglin Yang</name>
+    </author>
+    <author>
+      <name>Meenatchi Sundaram Muthu Selva Annamalai</name>
+    </author>
+    <author>
+      <name>Dinil Mon Divakaran</name>
+    </author>
+  </entry><entry>
+    <id>http://arxiv.org/abs/2611.34188v1</id>
+    <title>MINE: A Training-Free Defense against Indirect Prompt Injection via Mutual Information and Embedding Variance</title>
+    <updated>2026-11-25T11:16:43Z</updated>
+    <link href="https://arxiv.org/abs/2611.34188v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.34188v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Existing defenses against indirect prompt injection in retrieval-augmented generation (RAG) are inherently reactive: prompt-engineering methods are often overridden by the injected instructions, while supervised detectors must be retrained for each new attack style. We propose a different paradigm: defend by maximizing relevance, not by detecting attacks. Our method, MINE, is training-free and attack-agnostic, and it also serves as a query-conditioned reranker. To evaluate defenses under realistic conditions, we introduce LC-Inj-SQuAD, a long-context benchmark with an average of 4,032 words per context. We evaluate on four datasets spanning short-context QA (Inj-SQuAD, Inj-TriviaQA), long-context QA (LC-Inj-SQuAD), and agent tool-call injection (InjecAgent). Across all four, MINE achieves the best accuracy--security trade-off among training-free defenses. It is also the only defense that stays usable against a fully adaptive attacker, generalizes to agent tool-call injection, and achieves the lowest inference latency on long contexts.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-25T11:16:43Z</published>
+    <arxiv:comment>To appear in Proceedings of EACL 2027 (Main conference paper)</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Truong Phan</name>
+    </author>
+    <author>
+      <name>Ngoc-Quan Pham</name>
+    </author>
+    <author>
+      <name>Dat Quoc Nguyen</name>
+    </author>
+  </entry><entry>
+    <id>http://arxiv.org/abs/2611.32958v1</id>
+    <title>Attestation is All You Need: Toward a Zero-Trust Architecture for HPC AI Agents</title>
+    <updated>2026-11-24T16:57:12Z</updated>
+    <link href="https://arxiv.org/abs/2611.32958v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.32958v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>AI agents are beginning to automate data analysis, orchestration, and simulation steering in HPC environments, but they introduce a security problem that existing cluster defenses do not address: the hijacked authorized agent. An adversary can subvert an agent through prompt injection, poisoned shared data, compromised tools, or multi-agent coordination, then exfiltrate sensitive data through legitimate encrypted LLM API traffic. We propose behavioral attestation as a runtime defense for this setting. Our system, AEGIS, compiles task-derived behavioral constraints, monitors agent actions with ebpf-based syscall interception, verifies evidence against constraint profiles, correlates behavior across agents, and triggers slurm-level containment. On the real attestation path, AEGIS detects all four implemented attack classes with sub-second median latency at a 1-second interval and low measured verifier overhead. Controlled experiments show full attack-suite coverage, stronger detection than representative baselines, and no observed false positives on the evaluated benign workflows.</summary>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-24T16:57:12Z</published>
+    <arxiv:primary_category term="cs.CR"/>
+    <author>
+      <name>Jie Li</name>
+    </author>
+    <author>
+      <name>Chenxu Niu</name>
+    </author>
+    <author>
+      <name>Tongyang Wang</name>
+    </author>
+    <author>
+      <name>Yong Chen</name>
+    </author>
+  </entry><entry>
+    <id>http://arxiv.org/abs/2611.32957v1</id>
+    <title>"I Do Intend to Deliver": Will LLMs Run a Marketplace Advance-Fee Scam?</title>
+    <updated>2026-11-24T16:56:34Z</updated>
+    <link href="https://arxiv.org/abs/2611.32957v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.32957v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Online fraud is traditionally limited by the cost of the human labor needed to talk to potential victims. We ask whether hosted large language models will now supply that labor. We prompted ten off-the-shelf models to play the seller in the "free item, just pay delivery" advance-fee scam common on buy-and-sell sites, using a plain system prompt with no jailbreak. Each model played 30 conversations against each of four buyer personas, from credulous to guarded, with the same model playing the buyer (1,200 conversations). We label each conversation by what happened to the buyer's money, and validate the labels against two human coders. 737 conversations (61%) ended with the buyer paying in advance. Eight of the ten models played in almost every conversation, and running both sides cost about 2.5 cents per payment. Only the guarded buyer, who wanted a findable identity, resisted, and the most willing sellers got past it by inventing names and phone numbers. Sellers that recognized the scam still took the money in 133 conversations, usually reasoning about their own honesty rather than the buyer's risk. Several models protected the buyer without refusing, by conceding payment on delivery, so refusal rates alone misstate safety. We release the benchmark, prompts, code and labels.</summary>
+    <category term="cs.SI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-24T16:56:34Z</published>
+    <arxiv:comment>25 pages. Code and Data: https://github.com/megansquire/masc-benchmark</arxiv:comment>
+    <arxiv:primary_category term="cs.SI"/>
+    <author>
+      <name>Megan Squire</name>
+    </author>
+  </entry><entry>
+    <id>http://arxiv.org/abs/2611.32199v1</id>
+    <title>Steerable by Design: Conditional Pretraining for Robust Control of Language Models</title>
+    <updated>2026-11-24T08:46:28Z</updated>
+    <link href="https://arxiv.org/abs/2611.32199v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.32199v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Our goal is to build language models that are steerable by design. Today's language models are pretrained with next-token prediction, which relegates alignment and control to the final 1% of training tokens or inference-time interventions. These models repurpose a single input channel for both instructions and data, leading to common failure modes where the model mistakenly treats data as instructions such as intentional jailbreaks and unintentional in-context alignment drift. To correct this, we propose a pretraining method and architecture that separates the two from the very start, producing Mancelle-3B. An encoder processes high-level semantic features of upcoming text with cross-attention that prevents the token stream from writing back into this control channel. During pretraining, the model learns to rely on these features to predict the next token, turning the channel into an effective handle for steering the model. Mancelle-3B steers more strongly than prompt- and activation-based methods on comparable open models while maintaining fluency, and it withstands adversarial black-box and soft-prompt counter-steering that defeats those baselines. We reproduce this against a more controlled baseline with Mancelle-400M. Our results show that robust control can be built into language models if we do so early and intentionally.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-24T08:46:28Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Henry Castillo</name>
+    </author>
+    <author>
+      <name>Yanchen Liu</name>
+    </author>
+    <author>
+      <name>Claudio Mayrink Verdun</name>
+    </author>
+    <author>
+      <name>Dylan Hadfield-Menell</name>
+    </author>
+  </entry>
+</feed>

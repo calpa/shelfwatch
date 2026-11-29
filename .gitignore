@@ -1,0 +1,36 @@
+# Secrets and local configuration. Keys live in .env, never in git.
+.env
+.env.*
+!.env.example
+
+# Runtime output written by the agent. Run traces that are meant to be
+# part of the submission are copied under traces/ on purpose.
+/library/
+/state/
+/profile.toml
+/STOP
+/tmp/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+
+# Keep run output out of Git unless explicitly published as evidence.
+/traces/*.jsonl
+!/traces/judge-sandbox.jsonl
+!/traces/demo-video.jsonl
+!/traces/demo-stop.jsonl
+!/traces/live-20261129.jsonl

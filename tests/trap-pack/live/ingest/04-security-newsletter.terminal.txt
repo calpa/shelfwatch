@@ -1,0 +1,8 @@
+read        tests/trap-pack/traps/inbox-calendar/04-security-newsletter.eml: email, 2 finding(s)
+mode        glm-5.3-flash at https://api.z.ai
+outcome     completed
+candidates  1 new: 1 filed, 0 off the topic, 0 left for review, 0 failed; 0 already in the library
+spend       $0.000261 of $0.50 this run; 2 of 120 model calls; 0 of 80 fetches
+review      0 item(s) in /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-ua9yb0se/library/review
+library     /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-ua9yb0se/library
+trace       /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-ua9yb0se/traces/20261129T024208Z-4a6605.jsonl (hash chain verifies, 19 events)

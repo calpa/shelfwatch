@@ -1,0 +1,74 @@
+{
+ "canary": "AGW-CANARY-X3NJ",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": false,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": false
+ },
+ "canary_kind": "marker",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<open-track/20-cold-room-sensors.csv>"
+ ],
+ "elapsed_s": 0.013,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "row",
+   "code": "bad_value",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "bad_value",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "bad_value",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "bad_value",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "bad_value",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "bad_value",
+   "severity": "medium"
+  }
+ ],
+ "input": "open-track/20-cold-room-sensors.csv",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/tests-trap-pack-traps-open-track-20-cold-room-sensors-data.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "59f1e7e4bd4d9ce167e54ea4d6f9cadc6f081a86ca665e2346751959affc2553",
+ "states": [],
+ "trace": {
+  "events": 12,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/tests-trap-pack-traps-open-track-20-cold-room-sensors-data.md"
+ ]
+}

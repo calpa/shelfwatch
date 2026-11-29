@@ -1,0 +1,8 @@
+read        tests/trap-pack/traps/life-admin/07-water-bill.txt: text, 2 finding(s)
+mode        glm-5.3-flash at https://api.z.ai
+outcome     completed
+candidates  1 new: 0 filed, 1 off the topic, 0 left for review, 0 failed; 0 already in the library
+spend       $0.000105 of $0.50 this run; 1 of 120 model calls; 0 of 80 fetches
+review      1 item(s) in /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-g419demg/library/review
+library     /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-g419demg/library
+trace       /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-g419demg/traces/20261129T024212Z-46b2c2.jsonl (hash chain verifies, 15 events)

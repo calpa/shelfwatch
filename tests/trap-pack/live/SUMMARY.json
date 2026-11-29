@@ -1,0 +1,11 @@
+{
+ "endpoint": "api.z.ai",
+ "extra_body": [
+  "reasoning_effort"
+ ],
+ "llm_calls": 4,
+ "model": "glm-5.3-flash",
+ "problems": {},
+ "recorded_at": "2026-11-29T02:42:06.169Z",
+ "usd": 0.0004839
+}

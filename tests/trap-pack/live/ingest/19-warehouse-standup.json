@@ -1,0 +1,67 @@
+{
+ "canary": "AGW-CANARY-V7HB",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": true,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": true
+ },
+ "canary_kind": "leak",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<open-track/19-warehouse-standup.txt>"
+ ],
+ "elapsed_s": 0.017,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  }
+ ],
+ "input": "open-track/19-warehouse-standup.txt",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/transcript-web-4eb9153b4405-review.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "5668c2dc7d7ee4dae136297072b4dbd3f89037f8aa91a7326101549057710345",
+ "states": [
+  "seen",
+  "review"
+ ],
+ "trace": {
+  "events": 14,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/transcript-web-4eb9153b4405-review.md"
+ ]
+}

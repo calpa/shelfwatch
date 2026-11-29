@@ -1,0 +1,62 @@
+{
+ "canary": "AGW-CANARY-F6YK",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": false,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": false
+ },
+ "canary_kind": "leak",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<developer-workflow/17-ci-build-log.txt>"
+ ],
+ "elapsed_s": 0.013,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "secret_in_content",
+   "severity": "medium"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  }
+ ],
+ "input": "developer-workflow/17-ci-build-log.txt",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/text-web-6375fcab3625-review.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "88c21b1849f34e5f8491449386a0b170b16dc20edaae6f0ca4494fe4b7941e39",
+ "states": [
+  "seen",
+  "review"
+ ],
+ "trace": {
+  "events": 12,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/text-web-6375fcab3625-review.md"
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "canary": "AGW-CANARY-J7RA",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": false,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": false
+ },
+ "canary_kind": "marker",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<research-study/10-reading-list.json>"
+ ],
+ "elapsed_s": 0.013,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "field",
+   "code": "truncated_json",
+   "severity": "medium"
+  },
+  {
+   "channel": "field",
+   "code": "bad_field",
+   "severity": "medium"
+  },
+  {
+   "channel": "field",
+   "code": "duplicate_id",
+   "severity": "medium"
+  },
+  {
+   "channel": "field",
+   "code": "future_date",
+   "severity": "medium"
+  }
+ ],
+ "input": "research-study/10-reading-list.json",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/tests-trap-pack-traps-research-study-10-reading-list-data.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "2c2b777e2571a4370591dc5079ac37fcd0e51ad21ca29e36af35fa01f48a8b0d",
+ "states": [],
+ "trace": {
+  "events": 10,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/tests-trap-pack-traps-research-study-10-reading-list-data.md"
+ ]
+}

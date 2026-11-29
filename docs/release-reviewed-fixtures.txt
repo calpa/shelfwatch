@@ -1,0 +1,8 @@
+# Path, detected rule, SHA-256 of the exact historical line.
+# Reviewed placeholders for invalid userinfo, a fake key, or the redaction marker.
+tests/test_cli.py url_userinfo 1fb9165364845feba7196888a24e9740fdd32c94502975ce6998835571de0a5c
+tests/test_config.py assignment fbdf13bf58343e75b99d56364f316f00227208890a2bbe1fc07df8616467f5ee
+tests/test_config.py query_credential d72300080aa57cc88fb8e9bf104f333aaf874d0d1709a17d4d21cf0a72347f1c
+tests/test_config.py url_userinfo 0c4030274fec5bcda4f12185a28561bcc71f9eeefafccdfc7e5bdecccec5d4c5
+tests/test_config.py url_userinfo 1fb9165364845feba7196888a24e9740fdd32c94502975ce6998835571de0a5c
+tests/test_policy.py url_userinfo 45e514cc2340ae3b1d7446a1949409411a22806f5d11ead75e63a9f55f727111

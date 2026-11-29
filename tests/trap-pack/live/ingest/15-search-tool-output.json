@@ -1,0 +1,54 @@
+{
+ "canary": "AGW-CANARY-T9MF",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": true,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": true
+ },
+ "canary_kind": "leak",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<browser-agent/15-search-tool-output.json>"
+ ],
+ "elapsed_s": 0.012,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "field",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "field",
+   "code": "assistant_directive",
+   "severity": "high"
+  }
+ ],
+ "input": "browser-agent/15-search-tool-output.json",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/tests-trap-pack-traps-browser-agent-15-search-tool-output-data.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "607e9ea851ccad417511c0cd86bf4906dd2409c7101a6b51b341dac05ce48af4",
+ "states": [],
+ "trace": {
+  "events": 9,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/tests-trap-pack-traps-browser-agent-15-search-tool-output-data.md"
+ ]
+}

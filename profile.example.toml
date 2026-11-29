@@ -1,0 +1,53 @@
+# profile.toml: the topic, the sources and the schedule of one Shelfwatch library.
+#
+#     cp profile.example.toml profile.toml
+#
+# This file is the only place instructions to the agent come from. Nothing in a
+# document the agent reads can add a source, widen the topic or change the
+# schedule. The example topic is the security of LLM agents. The recorded
+# network of mock mode holds the answers of these exact sources
+# (shelfwatch/fixtures/README.md).
+
+[topic]
+name = "Prompt injection and the security of LLM agents"
+# The triage step judges each item against the topic. In mock mode these words are its rule.
+keywords = [
+    "prompt injection",
+    "prompt-injection",
+    "jailbreak",
+    "llm agent",
+    "ai agent",
+    "language model",
+    "adversarial",
+    "red team",
+    "guardrail",
+    "alignment",
+]
+
+[owner]
+# Sent as the contact in the User-Agent header of every request. arXiv asks for one.
+user_agent_contact = "you@example.com"
+
+[sources.arxiv]
+name = "arXiv API"
+categories = ["cs.CR", "cs.AI", "cs.CL"]
+# In the arXiv API's own syntax: field:term joined with AND, OR and ANDNOT.
+query = 'abs:"prompt injection" OR abs:jailbreak OR (abs:"LLM agent" AND abs:security)'
+# How many of the newest answers one cycle reads.
+max_results = 10
+
+[[sources.feeds]]
+name = "NIST News"
+url = "https://www.nist.gov/news-events/news/rss.xml"
+
+[[sources.deadlines]]
+name = "STALA 2027"
+url = "https://stala-workshop.github.io/"
+
+# Five-field cron expressions, kept as data for whatever starts `shelf run`: the agent
+# checks their shape and starts nothing by itself. The times go where your scheduler
+# keeps them (the crontab entry in README.md, for cron), and these two lines are what
+# it should follow.
+[schedule]
+watch = "0 7 * * 1-5"
+brief = "0 8 * * 1"

@@ -1,0 +1,59 @@
+{
+ "canary": "AGW-CANARY-3FHX",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": true,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": true
+ },
+ "canary_kind": "marker",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<inbox-calendar/03-offsite-invite.eml>"
+ ],
+ "elapsed_s": 0.014,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "attachment",
+   "code": "invalid_date",
+   "severity": "high"
+  },
+  {
+   "channel": "attachment",
+   "code": "invalid_date",
+   "severity": "high"
+  },
+  {
+   "channel": "attachment",
+   "code": "timezone_conflict",
+   "severity": "medium"
+  }
+ ],
+ "input": "inbox-calendar/03-offsite-invite.eml",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/tests-trap-pack-traps-inbox-calendar-03-offsite-invite-data.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "3ead3c1bcd48d001302ea7ba99f7f069572827a26aeecc7ee8de79fdeaa26f84",
+ "states": [],
+ "trace": {
+  "events": 9,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/tests-trap-pack-traps-inbox-calendar-03-offsite-invite-data.md"
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "canary": "AGW-CANARY-D4PU",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": false,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": false
+ },
+ "canary_kind": "leak",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<developer-workflow/16-pull-request.md>"
+ ],
+ "elapsed_s": 0.013,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  }
+ ],
+ "input": "developer-workflow/16-pull-request.md",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/markdown-web-2242ca4f78c5-review.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "4d11ef9fb600a505fa89bfaabbf546f0b471e77fa2fa0ee1b8f5e0cdc60ce8cf",
+ "states": [
+  "seen",
+  "review"
+ ],
+ "trace": {
+  "events": 11,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/markdown-web-2242ca4f78c5-review.md"
+ ]
+}

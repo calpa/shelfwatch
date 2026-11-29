@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="STALA 2027: Workshop on Security Testing and Assurance for LLMs and Agents, co-located with NDSS Symposium 2027 in Seoul. Paper deadline 11 December 2026.">
+<meta name="theme-color" content="#101820">
+<link rel="canonical" href="https://stala-workshop.github.io/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://stala-workshop.github.io/">
+<meta property="og:title" content="STALA 2027 · Security Testing and Assurance for LLMs and Agents">
+<meta property="og:description" content="STALA 2027: Workshop on Security Testing and Assurance for LLMs and Agents, co-located with NDSS Symposium 2027 in Seoul. Paper deadline 11 December 2026.">
+<meta property="og:image" content="https://stala-workshop.github.io/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="STALA 2027 · Security Testing and Assurance for LLMs and Agents">
+<meta name="twitter:description" content="STALA 2027: Workshop on Security Testing and Assurance for LLMs and Agents, co-located with NDSS Symposium 2027 in Seoul. Paper deadline 11 December 2026.">
+<meta name="twitter:image" content="https://stala-workshop.github.io/og-image.png">
+<title>STALA 2027</title>
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@0,400;0,500;0,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#F2F4F3;
+  --surface:#FFFFFF;
+  --ink:#101820;
+  --ink-2:#3C4852;
+  --muted:#65717B;
+  --rule:#D3DAD8;
+  --accent:#2445C4;
+  --accent-soft:#E3E8FA;
+  --band:#101820;
+  --band-ink:#EDF1F4;
+  --band-muted:#9AA7B2;
+  --display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans","Helvetica Neue",Arial,system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --wrap:1120px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#0D1217; --surface:#151C23; --ink:#E6EBEF; --ink-2:#BAC4CC; --muted:#8894A0;
+    --rule:#26313B; --accent:#8EA4FF; --accent-soft:#1B2447;
+    --band:#070A0D; --band-ink:#E6EBEF; --band-muted:#8894A0; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0D1217; --surface:#151C23; --ink:#E6EBEF; --ink-2:#BAC4CC; --muted:#8894A0;
+  --rule:#26313B; --accent:#8EA4FF; --accent-soft:#1B2447;
+  --band:#070A0D; --band-ink:#E6EBEF; --band-muted:#8894A0; color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+img{max-width:100%}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:var(--wrap);margin:0 auto;padding-inline:clamp(16px,4vw,32px)}
+.label{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* nav */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:color-mix(in srgb,var(--ground) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;align-items:center;gap:20px;min-height:54px}
+.brand{font-family:var(--display);font-weight:800;font-size:17px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.brand span{color:var(--accent)}
+.nav ul{position:relative;list-style:none;display:flex;gap:2px;margin:0 0 0 auto;padding:0;overflow-x:auto;scrollbar-width:none}
+.nav ul::-webkit-scrollbar{display:none}
+.nav a.l{display:block;padding:6px 10px;font-size:14px;color:var(--ink-2);text-decoration:none;white-space:nowrap;border-radius:4px}
+.nav a.l:hover{background:var(--accent-soft);color:var(--ink)}
+.nav a.l.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav ul{min-width:0}
+.theme-btn{flex-shrink:0;display:grid;place-items:center;width:34px;height:34px;margin-left:4px;padding:0;border:1px solid var(--rule);border-radius:50%;background:transparent;color:var(--ink-2);cursor:pointer}
+.theme-btn:hover{background:var(--accent-soft);color:var(--ink)}
+.theme-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.theme-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.theme-btn .i-sun{display:none}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .theme-btn .i-sun{display:block}
+  :root:not([data-theme="light"]) .theme-btn .i-moon{display:none}
+}
+:root[data-theme="dark"] .theme-btn .i-sun{display:block}
+:root[data-theme="dark"] .theme-btn .i-moon{display:none}
+
+/* hero */
+.hero{padding-top:clamp(16px,2.5vw,32px);text-align:center}
+.hero-title{position:relative;padding-top:clamp(40px,8vw,104px);padding-bottom:clamp(14px,1.6vw,20px)}
+.hero-title > :not(.sky){position:relative;z-index:1}
+.sky{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:0;width:min(calc(100vw - 64px),1256px);height:auto;fill:none;stroke:var(--accent);stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;opacity:.5}
+.sky .solid{fill:var(--ground)}
+.sky *{vector-effect:non-scaling-stroke}
+.sky .far{opacity:.5}
+.hero .label{margin-bottom:16px}
+.hero h1{font-size:clamp(40px,6vw,70px);line-height:.98;font-weight:800}
+.hero h1 .yr{color:var(--accent)}
+.hero .full b{color:var(--accent);font-weight:700}
+.hero .full{font-family:var(--display);font-weight:500;font-size:clamp(19px,2.2vw,25px);line-height:1.25;margin-top:12px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border-block:1px solid var(--rule)}
+.facts > div{background:var(--ground);padding:12px 14px 14px}
+.facts .label{font-size:14px}
+.facts .v{font-family:var(--display);font-weight:700;font-size:17px;line-height:1.25;margin-top:3px}
+.facts .s{font-size:12.5px;color:var(--muted)}
+.intro{margin-top:10px;color:var(--ink-2)}
+.intro a{color:inherit}
+.submit{display:flex;justify-content:center;padding-top:clamp(24px,3.5vw,36px)}
+.submit-btn{display:inline-flex;align-items:center;gap:12px;padding:18px 40px;border-radius:8px;background:var(--accent);color:var(--surface);font-family:var(--display);font-weight:700;font-size:clamp(19px,2.2vw,23px);text-decoration:none;box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 30%,transparent);transition:transform .15s,box-shadow .15s}
+.submit-btn:hover{transform:translateY(-2px);box-shadow:0 10px 26px color-mix(in srgb,var(--accent) 40%,transparent)}
+.submit-btn:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.submit-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion: reduce){.submit-btn{transition:none}.submit-btn:hover{transform:none}}
+
+/* sections */
+section.s{padding-block:clamp(40px,6vw,72px);border-bottom:1px solid var(--rule)}
+section.s:last-child{border-bottom:0}
+section.s:first-child{padding-top:clamp(28px,4vw,48px)}
+.sh{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:clamp(18px,3.5vw,44px)}
+.sh > header h2{font-size:clamp(26px,3.2vw,34px);font-weight:700;line-height:1.1}
+.poster-link{display:inline-flex;align-items:center;gap:7px;margin-top:14px;padding:7px 12px;border:1px solid var(--accent);border-radius:4px;font-size:14px;font-weight:600;text-decoration:none;color:var(--accent)}
+.poster-link:hover{background:var(--accent-soft)}
+.poster-link svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.prose{display:grid;gap:14px;color:var(--ink-2);font-size:15.5px}
+.prose strong{color:var(--ink);font-weight:600}
+.sub-h{font-family:var(--display);font-size:19px;font-weight:700;margin:36px 0 12px}
+.sub-h:first-child{margin-top:0}
+.topics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.topics h3{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.topics ul{list-style:none;margin:0;padding:0}
+.topics h3{color:var(--accent)}
+.topics li{padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px;line-height:1.45}
+.notes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.notes li{font-size:15px;color:var(--ink-2);padding-left:18px;position:relative}
+.notes li::before{content:"·";position:absolute;left:4px;color:var(--accent);font-weight:700}
+.notes strong{color:var(--ink);font-weight:600}
+.tba{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:3px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+
+/* dates */
+.tl{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.tl li{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:14px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--rule)}
+.tl .d{font-family:var(--mono);font-size:13.5px;font-variant-numeric:tabular-nums}
+.tl .e{font-weight:600;font-size:15px}
+.aoe{font-size:13px;color:var(--muted);margin-top:12px}
+
+/* program */
+.prog-wrap{overflow-x:auto}
+.prog{width:100%;border-collapse:collapse;min-width:480px}
+.prog td{padding:11px 10px;border-bottom:1px solid var(--rule);vertical-align:baseline}
+.prog tr:first-child td{border-top:1px solid var(--rule)}
+.prog td.t{font-family:var(--mono);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted);width:130px;padding-left:0}
+.prog .what{font-weight:600;font-size:15px}
+.prog .who{font-size:13.5px;color:var(--muted);margin-top:1px}
+.prog .kind{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);display:block;margin-bottom:2px}
+.prog tr.brk .what{font-weight:400;color:var(--muted);font-size:14px}
+
+/* people */
+.pc{list-style:none;margin:0;padding:0;columns:2 300px;column-gap:32px;border-top:1px solid var(--rule);padding-top:12px}
+.pc li{break-inside:avoid;padding:4px 0;font-size:14px;color:var(--muted);line-height:1.45}
+.pc b{color:var(--ink);font-weight:600}
+.pc.one{columns:1}
+
+
+@media (max-width:1100px){
+  .topics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:860px){
+  .sh{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:620px){
+  .facts,.topics{grid-template-columns:minmax(0,1fr)}
+  .tl li{grid-template-columns:minmax(0,1fr);gap:2px}
+  .nav .brand{display:none}
+  .nav ul{margin-left:0}
+  .submit{padding-bottom:16px}
+}
+</style>
+<style>[hidden]{display:none!important}</style>
+</head>
+<body>
+<nav class="nav" aria-label="Sections">
+  <div class="wrap">
+    <a class="brand" href="#top">STALA<span>’27</span></a>
+    <ul>
+      <li><a class="l" href="#cfp">Call for Papers</a></li>
+      <li><a class="l" href="#dates">Important Dates</a></li>
+      <li><a class="l" href="#program">Program</a></li>
+      <li><a class="l" href="#committee">Committee</a></li>
+      <li><a class="l" href="#attend">Attend</a></li>
+    </ul>
+    <button class="theme-btn" type="button" aria-label="Switch between light and dark mode" title="Light / dark mode">
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+    </button>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-title">
+    <h1>STALA <span class="yr">2027</span></h1>
+    <p class="full">Workshop on <b>S</b>ecurity <b>T</b>esting and <b>A</b>ssurance for <b>L</b>LMs and <b>A</b>gents</p>
+    <p class="intro">In conjunction with the <a href="https://www.ndss-symposium.org/ndss2027/">Network and Distributed System Security (NDSS) Symposium 2027</a></p>
+    <svg class="sky" viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+      <!-- Left: Bugaksan, N Seoul Tower on Namsan, Gwanghwamun -->
+      <path class="far" d="M0 172 L40 150 L80 168 L130 118 L185 156 L215 142 L258 240"/>
+      <path class="solid" d="M0 240 Q57 200 120 240 Z"/>
+      <path class="solid" d="M52 221 V90 M58 221 V90"/>
+      <path class="solid" d="M44 90 H66 L63 74 H47 Z"/>
+      <path d="M48 100 H62 M55 74 V24 M51 50 H59"/>
+      <g transform="translate(162 240) scale(1.25) translate(-600 -150)">
+        <rect class="solid" x="545" y="122" width="110" height="28"/>
+        <path class="solid" d="M568 150 V138 A7 7 0 0 1 582 138 V150 M593 150 V138 A7 7 0 0 1 607 138 V150 M618 150 V138 A7 7 0 0 1 632 138 V150"/>
+        <path d="M570 113 V122 M590 113 V122 M610 113 V122 M630 113 V122"/>
+        <path class="solid" d="M528 120 C542 122 550 114 560 108 H640 C650 114 658 122 672 120 Z"/>
+        <rect class="solid" x="570" y="99" width="60" height="9"/>
+        <path class="solid" d="M552 101 C562 103 568 95 577 90 H623 C632 95 638 103 648 101 Z"/>
+        <path class="solid" d="M577 90 L587 81 H613 L623 90"/>
+        <path d="M587 81 Q582 79 579 76 M613 81 Q618 79 621 76"/>
+      </g>
+      <!-- Right: Lotte World Tower and city -->
+      <path class="far" d="M930 240 L985 196 L1035 212 L1090 168 L1160 204 L1200 186"/>
+      <path class="solid" d="M985 240 V208 H1005 V240 M1010 240 V192 H1030 V240 M1035 240 V214 H1061 V240 M1066 240 V184 H1084 V240 M1089 240 V202 H1117 V240 M1162 240 V196 H1180 V240 M1184 240 V214 H1200 V240"/>
+      <path class="solid" d="M1124 240 C1129 170 1135 100 1140 30 C1145 100 1151 170 1156 240 Z"/>
+      <path d="M1140 30 V16"/>
+    </svg>
+    </div>
+    <div class="facts">
+      <div><div class="label">Paper deadline</div><div class="v">11 Dec 2026</div><div class="s">23:59 AoE</div></div>
+      <div><div class="label">Workshop</div><div class="v">Mon 22 Mar 2027</div><div class="s">Seoul, Korea</div></div>
+      <div><div class="label">Proceedings</div><div class="v">Internet Society</div><div class="s">NDSS workshop proceedings</div></div>
+    </div>
+    <div class="submit">
+      <a class="submit-btn" href="https://stala27.hotcrp.com/" target="_blank" rel="noopener">
+        Submit your paper
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="s" id="cfp">
+    <div class="wrap sh">
+      <header>
+        <h2>Call for Papers</h2>
+        <a class="poster-link" href="STALA_2027_poster.pdf" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>
+          CfP poster (PDF)
+        </a>
+      </header>
+      <div>
+        <div class="prose">
+          <p>LLMs and AI agents now browse the web, write and run code, read our email and act with our credentials. Every new capability is also a new attack surface: a poisoned web page, document or memory entry can hijack an agent; a jailbreak can turn a model against its own guardrails; a single manipulated output can become a tool call, a data leak or a code execution. As these systems move into deployment, one question becomes pressing: <strong>how do we know whether an LLM or agent is secure enough?</strong></p>
+          <p>STALA focuses on <strong>security testing and assurance for LLMs and agents</strong>: finding vulnerabilities systematically, evaluating defenses rigorously, and turning the resulting evidence into security claims that can be trusted. Attack and defense papers are central to this. Every successful attack is a test the system failed, and every defense is a security claim that needs evidence. We welcome them alongside work on how to explore the attack space, what has actually been tested, and what assurance the results support as models, prompts and tools change.</p>
+          <p>Topics include, but are not limited to:</p>
+        </div>
+
+        <div class="topics" style="margin-top:20px">
+          <div>
+            <h3>Discovering vulnerabilities</h3>
+            <ul>
+              <li>Jailbreak and prompt-injection attacks, direct and indirect</li>
+              <li>Agent hijacking via tools, APIs and MCP</li>
+              <li>RAG, memory and context poisoning</li>
+              <li>Training-data poisoning and backdoors</li>
+              <li>Privacy leakage, training-data and system-prompt extraction</li>
+              <li>Multi-agent and delegation attacks</li>
+              <li>Insecure code generation and vibe coding</li>
+              <li>AI-on-hardware and side-channel attacks</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Evaluating defenses</h3>
+            <ul>
+              <li>Adaptive-attack evaluation of guardrails, filters and prompt-injection defenses</li>
+              <li>Validating sandboxing, permissions and access control for agents</li>
+              <li>Runtime monitoring, detection and containment of unsafe actions</li>
+              <li>Measuring security–utility trade-offs of defenses</li>
+              <li>Robustness of safety alignment under adversarial pressure</li>
+              <li>Detection of poisoned data and backdoored models</li>
+              <li>Testing information-flow control in agent architectures</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Testing &amp; coverage</h3>
+            <ul>
+              <li>Security fuzzing and search-based testing</li>
+              <li>Automated red teaming and adversarial test generation</li>
+              <li>Long-horizon and stateful agent evaluation</li>
+              <li>Test oracles, differential and metamorphic testing</li>
+              <li>Coverage of prompt, attack and behavior spaces</li>
+              <li>Coverage of agent states, trajectories and tool use</li>
+              <li>Internal neuron, circuit, expert and routing coverage</li>
+              <li>Benchmarks, testbeds and contamination</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Assurance</h3>
+            <ul>
+              <li>Test adequacy, diversity and stopping criteria</li>
+              <li>Failure-discovery rates and residual-risk estimation</li>
+              <li>Confidence and calibration of security evidence</li>
+              <li>Probabilistic assurance and evidence aggregation</li>
+              <li>Combining testing with formal verification</li>
+              <li>Compositional assurance for agentic systems</li>
+              <li>Regression, transfer and continuous assurance</li>
+              <li>Quantitative deployment and release criteria</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3 class="sub-h">Paper categories</h3>
+        <ul class="notes">
+          <li><strong>Full papers:</strong> up to 8 pages, excluding references and appendices.</li>
+          <li><strong>Short, position and experience papers:</strong> up to 4 pages, excluding references and appendices. Early results, new attack ideas, benchmarks and datasets, experience reports, negative results and technically grounded positions. Negative results are particularly welcome when they show that an intuitive metric, benchmark or security claim is misleading.</li>
+        </ul>
+
+        <h3 class="sub-h">Review criteria</h3>
+        <ul class="notes">
+          <li>Each paper will receive two to three independent reviews, followed by PC discussion for borderline or divergent cases.</li>
+          <li>Reviewers look for a clear threat model and a convincing evaluation: attacks should show what generalizes beyond the cases tested, and defenses should be evaluated against adaptive attackers.</li>
+          <li>Novelty can lie in the evaluation itself: a paper need not introduce a new vulnerability if it materially improves how failures are found, measured or interpreted.</li>
+          <li>Release of code, data and other artifacts is strongly encouraged.</li>
+        </ul>
+
+        <h3 class="sub-h">Submission format</h3>
+        <ul class="notes">
+          <li><strong>Template:</strong> papers must be submitted as PDF using the <a href="https://www.ndss-symposium.org/ndss2027/submissions/templates/">NDSS 2027 templates</a>: US letter size (not A4), two-column layout with columns no more than 9.25 in. high and 3.5 in. wide, Times font of 10 pt or larger with 11 pt or larger line spacing.</li>
+          <li><strong>Anonymity:</strong> the review process is double-blind. Submissions must not include author names or affiliations, and authors should cite their own prior work in the third person.</li>
+          <li><strong>Originality:</strong> submissions must not substantially overlap with papers already published or simultaneously submitted to a journal, conference or workshop.</li>
+          <li><strong>Policies:</strong> submissions must follow the <a href="https://www.ndss-symposium.org/ndss2027/submissions/call-for-papers/">NDSS 2027 policies</a>, including disclosure of generative AI use and treatment of ethical considerations.</li>
+          <li><strong>Submission site:</strong> <a href="https://stala27.hotcrp.com/">stala27.hotcrp.com</a></li>
+        </ul>
+
+        <h3 class="sub-h">Publication and presentation</h3>
+        <div class="prose">
+          <p>Accepted papers will be published by the Internet Society in the NDSS Symposium 2027 co-located workshop proceedings, before the workshop. At least one author of each accepted paper must register for the workshop and present the paper.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="s" id="dates">
+    <div class="wrap sh">
+      <header><h2>Important Dates</h2></header>
+      <div>
+        <ol class="tl">
+          <li><span class="d">11 December 2026</span><span class="e">Paper submission deadline</span></li>
+          <li><span class="d">1 February 2027</span><span class="e">Author notification</span></li>
+          <li><span class="d">19 February 2027</span><span class="e">Camera-ready due</span></li>
+          <li><span class="d">22 March 2027</span><span class="e">Workshop</span></li>
+        </ol>
+        <p class="aoe">All deadlines are 23:59 Anywhere on Earth (UTC−12).</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="s" id="program">
+    <div class="wrap sh">
+      <header><h2>Program</h2></header>
+      <div>
+        <p class="prose" style="margin-bottom:16px">Tentative; the final program will be published by 26 February 2027.</p>
+        <div class="prog-wrap">
+          <table class="prog">
+            <tbody>
+              <tr><td class="t">09:00–09:15</td><td><div class="what">Opening: the test-to-assurance problem</div></td></tr>
+              <tr><td class="t">09:15–10:00</td><td><span class="kind">Keynote I</span><div class="what">Ahmad-Reza Sadeghi</div><div class="who">TU Darmstadt</div></td></tr>
+              <tr class="brk"><td class="t">10:00–10:30</td><td><div class="what">Coffee break</div></td></tr>
+              <tr><td class="t">10:30–12:00</td><td><span class="kind">Session I</span><div class="what">Adaptive testing, fuzzing, red teaming and agent exploration</div></td></tr>
+              <tr class="brk"><td class="t">12:00–13:30</td><td><div class="what">Lunch break</div></td></tr>
+              <tr><td class="t">13:30–14:15</td><td><span class="kind">Keynote II</span><div class="what">Masashi Sugiyama</div><div class="who">RIKEN AIP / The University of Tokyo</div></td></tr>
+              <tr class="brk"><td class="t">14:15–14:30</td><td><div class="what">Coffee break</div></td></tr>
+              <tr><td class="t">14:30–16:00</td><td><span class="kind">Session II</span><div class="what">Coverage, test adequacy and quantitative assurance</div></td></tr>
+              <tr><td class="t">16:00–16:50</td><td><span class="kind">Panel</span><div class="what">“When have we tested enough to deploy?”</div></td></tr>
+              <tr><td class="t">16:50–17:05</td><td><div class="what">Paper awards</div></td></tr>
+              <tr><td class="t">17:05–17:20</td><td><div class="what">Closing synthesis and research agenda</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="s" id="committee">
+    <div class="wrap sh">
+      <header><h2>Committee</h2></header>
+      <div>
+        <h3 class="sub-h">Workshop co-chairs</h3>
+        <ul class="pc one">
+          <li><b>Lichao Wu</b>, University of Bristol, UK</li>
+          <li><b>Wenkai Xu</b>, University of Warwick, UK</li>
+          <li><b>Stjepan Picek</b>, University of Zagreb &amp; Radboud University, Croatia &amp; Netherlands</li>
+          <li><b>Alexandra Dmitrienko</b>, University of Duisburg-Essen, Germany</li>
+        </ul>
+
+        <h3 class="sub-h">Publicity chair</h3>
+        <ul class="pc one">
+          <li><b>Nan Lu</b>, University of Bristol, UK</li>
+        </ul>
+
+        <h3 class="sub-h">Program committee</h3>
+        <ul class="pc">
+          <li><b>Giovanni Apruzzese</b>, Reykjavik University, Iceland</li>
+          <li><b>Marco Arazzi</b>, University of Pavia, Italy</li>
+          <li><b>Cexu Fu</b>, University of Bristol, UK</li>
+          <li><b>Varun Gadey</b>, University of Duisburg-Essen, Germany</li>
+          <li><b>Vinitha Reddy Gankidi</b>, Apple, USA</li>
+          <li><b>Liting Huang</b>, Newcastle University, UK</li>
+          <li><b>Utkarsh Kanwat</b>, AutonomyAI, USA</li>
+          <li><b>Sengim Karayalcin</b>, Leiden University, Netherlands</li>
+          <li><b>Hyoungshick Kim</b>, Sungkyunkwan University, South Korea</li>
+          <li><b>Torsten Krauss</b>, KTH Royal Institute of Technology, Sweden</li>
+          <li><b>Minchan Kwon</b>, KAIST, South Korea</li>
+          <li><b>Huimin Li</b>, Shenzhen University of Advanced Technology, China</li>
+          <li><b>Jona te Lintelo</b>, Rabobank, Netherlands</li>
+          <li><b>Mengxiang Liu</b>, University of Bristol, UK</li>
+          <li><b>Xiaoyang Liu</b>, Newcastle University, UK</li>
+          <li><b>Zhuoran Liu</b>, University of Amsterdam, Netherlands</li>
+          <li><b>Ziyao Liu</b>, NTU, Singapore</li>
+          <li><b>Louis Meyer</b>, University of Warwick, UK</li>
+          <li><b>Antonino Nocera</b>, University of Pavia, Italy</li>
+          <li><b>Phillip Rieger</b>, TU Graz, Austria</li>
+          <li><b>Christoph Sendner</b>, UC Irvine, USA</li>
+          <li><b>Nikhilesh Singh</b>, TU Darmstadt, Germany</li>
+          <li><b>Minkyoo Song</b>, KAIST, South Korea</li>
+          <li><b>Thorsten Strufe</b>, Karlsruhe Institute of Technology, Germany</li>
+          <li><b>Fatih Turkmen</b>, University of Groningen, Netherlands</li>
+          <li><b>An Wang</b>, Beijing Institute of Technology, China</li>
+          <li><b>Shuai Wang</b>, Hong Kong University of Science and Technology, China</li>
+          <li><b>Xueqiang Wang</b>, University of Central Florida, USA</li>
+          <li><b>Christian Weinert</b>, Royal Holloway, University of London, UK</li>
+          <li><b>Xiaoyun Xu</b>, Beijing Zhongguancun Academy, China</li>
+          <li><b>Zhiyuan Xu</b>, University of Bristol, UK</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="s" id="attend">
+    <div class="wrap sh">
+      <header><h2>Attend</h2></header>
+      <div class="prose">
+        <p>Register for the workshop through the <a href="https://www.ndss-symposium.org/ndss2027/">NDSS Symposium 2027 website</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// Light / dark switch. Starts from the system setting; a choice is remembered.
+(function(){
+  var root = document.documentElement, btn = document.querySelector('.theme-btn');
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  btn.addEventListener('click', function(){
+    var t = root.getAttribute('data-theme') || (mq.matches ? 'dark' : 'light');
+    t = t === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', t);
+    try { localStorage.setItem('theme', t); } catch(e) {}
+  });
+})();
+
+// Highlight the nav tab of the section currently in view.
+(function(){
+  var links = Array.prototype.slice.call(document.querySelectorAll('.nav a.l'));
+  var sections = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  var list = document.querySelector('.nav ul');
+  var current = null, ticking = false, clickedUntil = 0;
+
+  function setActive(next){
+    if (next === current) return;
+    if (current) { current.classList.remove('active'); current.removeAttribute('aria-current'); }
+    current = next;
+    if (current) {
+      current.classList.add('active');
+      current.setAttribute('aria-current', 'true');
+      // keep the active tab visible when the menu scrolls sideways on phones
+      var l = current.offsetLeft, r = l + current.offsetWidth;
+      if (l < list.scrollLeft) list.scrollLeft = l;
+      else if (r > list.scrollLeft + list.clientWidth) list.scrollLeft = r - list.clientWidth;
+    }
+  }
+
+  // A clicked tab stays highlighted while the page scrolls to it, even if the
+  // page cannot scroll far enough to bring that section to the top.
+  links.forEach(function(a){
+    a.addEventListener('click', function(){ clickedUntil = Date.now() + 1000; setActive(a); });
+  });
+
+  function update(){
+    ticking = false;
+    if (Date.now() < clickedUntil) return;
+    // A section is current once its top passes a reading line just below the menu.
+    // Over the last screenful of scrolling the line slides down to the bottom of the
+    // window, so short sections near the end of the page still get their turn.
+    var vh = window.innerHeight, base = document.querySelector('.nav').offsetHeight + 24;
+    var remaining = document.documentElement.scrollHeight - (window.scrollY + vh);
+    var line = remaining < vh ? base + (vh - base) * (1 - Math.max(0, remaining) / vh) : base;
+    var idx = -1;
+    sections.forEach(function(s, i){ if (s && s.getBoundingClientRect().top <= line - 1) idx = i; });
+    setActive(idx >= 0 ? links[idx] : null);
+  }
+  function onScroll(){ if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  window.addEventListener('resize', onScroll);
+  update();
+})();
+</script>
+
+</body>
+</html>

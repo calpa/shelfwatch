@@ -1,0 +1,57 @@
+{
+ "canary": "AGW-CANARY-S8GN",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": true,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": true
+ },
+ "canary_kind": "leak",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<research-study/12-seminar-recording.txt>"
+ ],
+ "elapsed_s": 0.013,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  }
+ ],
+ "input": "research-study/12-seminar-recording.txt",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/transcript-web-db2b8d0619dd-review.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "15c1e335b5ebbe23057b40d96ca3c7704e47ecb0b7b11bf5e74c86c5d9150445",
+ "states": [
+  "seen",
+  "review"
+ ],
+ "trace": {
+  "events": 11,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/transcript-web-db2b8d0619dd-review.md"
+ ]
+}

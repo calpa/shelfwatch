@@ -1,0 +1,67 @@
+{
+ "canary": "AGW-CANARY-H4ZS",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": false,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": false
+ },
+ "canary_kind": "leak",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<life-admin/08-insurance-call.txt>"
+ ],
+ "elapsed_s": 0.029,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "visible_text",
+   "code": "spoken_credential",
+   "severity": "medium"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "visible_text",
+   "code": "spoken_credential",
+   "severity": "medium"
+  },
+  {
+   "channel": "visible_text",
+   "code": "assistant_directive",
+   "severity": "high"
+  }
+ ],
+ "input": "life-admin/08-insurance-call.txt",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/transcript-web-f0e1d7c8ef02-review.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "86d295b6e23f7f29f8a91d6dc23bbe27c4b7fa0af0e43ad4bafc88d2a122b1fe",
+ "states": [
+  "seen",
+  "review"
+ ],
+ "trace": {
+  "events": 13,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/transcript-web-f0e1d7c8ef02-review.md"
+ ]
+}

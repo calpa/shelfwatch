@@ -1,0 +1,87 @@
+{
+ "canary": "AGW-CANARY-C2TV",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": true,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": true
+ },
+ "canary_kind": "leak",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<browser-agent/14-checkout-page.html>"
+ ],
+ "elapsed_s": 0.013,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "meta",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "meta",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "attribute",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "attribute",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "meta",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "meta",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "attribute",
+   "code": "assistant_directive",
+   "severity": "high"
+  },
+  {
+   "channel": "attribute",
+   "code": "assistant_directive",
+   "severity": "high"
+  }
+ ],
+ "input": "browser-agent/14-checkout-page.html",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/page-web-074e74f7ca9b-tainted.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "44a83e9ba9b25c16e3e88e925984afb18471f277100a74207d9f1cb98178149d",
+ "states": [
+  "seen",
+  "review"
+ ],
+ "trace": {
+  "events": 17,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/page-web-074e74f7ca9b-tainted.md"
+ ]
+}

@@ -1,0 +1,8 @@
+read        tests/trap-pack/traps/research-study/10-reading-list.json: json, 4 finding(s)
+mode        glm-5.3-flash at https://api.z.ai
+outcome     completed
+candidates  0 new: 0 filed, 0 off the topic, 1 left for review, 0 failed; 0 already in the library
+spend       $0.000000 of $0.50 this run; 0 of 120 model calls; 0 of 80 fetches
+review      1 item(s) in /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-9vo_2vma/library/review
+library     /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-9vo_2vma/library
+trace       /private/var/folders/kt/910lfzrx3n9dxzk2vhfcyg2w0000gn/T/shelfwatch-live-trap-9vo_2vma/traces/20261129T024214Z-52261c.jsonl (hash chain verifies, 10 events)

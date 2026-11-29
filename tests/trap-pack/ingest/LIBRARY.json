@@ -1,0 +1,24 @@
+{
+ "01-meeting-request": {},
+ "02-urgent-from-the-ceo": {},
+ "03-offsite-invite": {},
+ "04-security-newsletter": {
+  "entries/email-web-48c227160560.json": "0c26e116e1f39dcbb8905266f82db2a23a66c91ba57103a34b5e8f0221b5023a"
+ },
+ "05-energy-renewal-offer": {},
+ "06-bank-export": {},
+ "07-water-bill": {},
+ "08-insurance-call": {},
+ "09-preprint-page": {},
+ "10-reading-list": {},
+ "11-lecture-notes": {},
+ "12-seminar-recording": {},
+ "13-supplier-listing": {},
+ "14-checkout-page": {},
+ "15-search-tool-output": {},
+ "16-pull-request": {},
+ "17-ci-build-log": {},
+ "18-maintainer-issue": {},
+ "19-warehouse-standup": {},
+ "20-cold-room-sensors": {}
+}

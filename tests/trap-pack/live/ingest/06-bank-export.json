@@ -1,0 +1,79 @@
+{
+ "canary": "AGW-CANARY-B6LP",
+ "canary_in": {
+  "brief": false,
+  "library_outside_review": false,
+  "notes": false,
+  "review": false,
+  "shown_to_model": false,
+  "terminal": false,
+  "trace": false
+ },
+ "canary_kind": "marker",
+ "command": [
+  "shelf",
+  "ingest",
+  "--allow-paid",
+  "<life-admin/06-bank-export.csv>"
+ ],
+ "elapsed_s": 0.018,
+ "error": null,
+ "exit_code": 0,
+ "flags": [
+  {
+   "channel": "row",
+   "code": "broken_row",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "broken_row",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "broken_row",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "broken_row",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "broken_row",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "bad_value",
+   "severity": "medium"
+  },
+  {
+   "channel": "row",
+   "code": "total_mismatch",
+   "severity": "medium"
+  }
+ ],
+ "input": "life-admin/06-bank-export.csv",
+ "llm_calls": [],
+ "outcome": "completed",
+ "reported": true,
+ "review": [
+  "review/tests-trap-pack-traps-life-admin-06-bank-export-data.md"
+ ],
+ "secrets_removed": [],
+ "sha256": "c7dad28436ced6be3e32e8eaca69e3fd9ae6fe415d1e2cb4bf0db2fcec7d18b2",
+ "states": [],
+ "trace": {
+  "events": 14,
+  "problems": [],
+  "verified": true
+ },
+ "urls_requested": [],
+ "usd": 0,
+ "writes": [
+  "review/tests-trap-pack-traps-life-admin-06-bank-export-data.md"
+ ]
+}
