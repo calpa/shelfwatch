@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import time
 from dataclasses import replace
 
@@ -248,6 +249,10 @@ def test_a_charge_the_ledger_cannot_take_ends_the_run(tmp_path, settings, public
     asyncio.run(scenario())
 
 
+@pytest.mark.skipif(
+    getattr(os, "geteuid", lambda: 1)() == 0,
+    reason="root can write in read-only ledger directories",
+)
 def test_a_ledger_that_cannot_be_written_stops_the_run_as_a_budget_stop(
     tmp_path, settings, public_resolver
 ):

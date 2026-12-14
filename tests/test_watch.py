@@ -5,6 +5,7 @@ import dataclasses
 import datetime as dt
 import hashlib
 import json
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -363,6 +364,9 @@ def test_ingest_reads_a_folder_and_leaves_broken_data_for_the_person(
     asyncio.run(scenario())
 
 
+@pytest.mark.skipif(
+    getattr(os, "geteuid", lambda: 1)() == 0, reason="root can read files with mode 000"
+)
 def test_load_paths_reads_one_file_and_names_an_unreadable_one(tmp_path):
     (tmp_path / "a.txt").write_text("hello", "utf-8")
     locked = tmp_path / "locked.bin"
