@@ -84,6 +84,10 @@ class Pipeline:
     ) -> None:
         self.started = _now()
         self.today = self.started.date()
+        # Filed entries keep the UTC stamp they always had; the cycle's day is the local one.
+        self.filed_on = (
+            self.started.astimezone(dt.UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+        )
         self.run = run
         self.model = model
         self.profile = profile
@@ -495,7 +499,7 @@ class Pipeline:
                 "DOI": candidate.doi,
                 "issued": {"date-parts": [[candidate.published]]} if candidate.published else None,
                 "source": candidate.source,
-                "filed": self.started.isoformat(timespec="seconds"),
+                "filed": self.filed_on,
                 "provenance": {
                     "mode": self.run.settings.mode,
                     "model": _model_name(self.run),

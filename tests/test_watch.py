@@ -1503,3 +1503,22 @@ def test_deadline_key_keeps_the_date_and_query_but_ignores_url_spelling_and_frag
     assert _deadline_key(record) == _deadline_key(same)
     assert _deadline_key(record) != _deadline_key(dict(same, date="2026-12-18"))
     assert _deadline_key(record) != _deadline_key(dict(same, url="https://example.org/?call=B"))
+
+
+def test_the_filing_stamp_stays_utc_whatever_the_clocks_timezone(record, agent, topic, monkeypatch):
+    """The cycle's day is the clock's local day; an entry's `filed` stays a UTC stamp."""
+
+    async def scenario():
+        async with agent(record(answers(pdf=False)), topic) as a:
+            counts = await a.pipeline.watch()
+        assert counts["filed"] == 2
+        stamps = {
+            json.loads(path.read_text())["filed"] for path in (a.library / "entries").glob("*.json")
+        }
+        assert a.pipeline.today == dt.date(2026, 12, 15) and stamps == {"2026-12-15T00:30:00Z"}
+
+    east = dt.timezone(dt.timedelta(hours=8))
+    monkeypatch.setattr(
+        "shelfwatch.watch._now", lambda: dt.datetime(2026, 12, 15, 8, 30, tzinfo=east)
+    )
+    asyncio.run(scenario())
