@@ -32,8 +32,18 @@ def records(trace: Path) -> list[dict]:
     return [json.loads(line) for line in trace.read_text(encoding="utf-8").split("\n")[:-1]]
 
 
+TODAY = dt.date(2026, 11, 25)
+
+
+@pytest.fixture(autouse=True)
+def cycle_clock(monkeypatch):
+    monkeypatch.setattr(
+        "shelfwatch.watch._now", lambda: dt.datetime.combine(TODAY, dt.time(), dt.UTC)
+    )
+
+
 def this_week() -> str:
-    iso = dt.date.today().isocalendar()
+    iso = TODAY.isocalendar()
     return f"{iso.year}-W{iso.week:02d}"
 
 
@@ -79,18 +89,25 @@ def test_a_second_run_files_nothing_and_the_mock_flag_wins_over_live_settings(
     assert len(list((tmp_path / "traces").iterdir())) == 2
 
 
+@pytest.mark.parametrize("day", [TODAY, dt.date(2026, 12, 15), dt.date(2027, 3, 1)])
 def test_the_brief_command_writes_a_weeks_brief_from_what_the_library_holds(
-    tmp_path, monkeypatch, capsys
+    day, tmp_path, monkeypatch, capsys
 ):
+    monkeypatch.setattr(
+        "shelfwatch.watch._now", lambda: dt.datetime.combine(day, dt.time(), dt.UTC)
+    )
     env = example(tmp_path, monkeypatch)
     assert main(["run", "--mock"], environ=env) == 0
     capsys.readouterr()
-    week = this_week()
+    week = day.strftime("%G-W%V")
     assert main(["brief", "--mock", "--week", week], environ=env) == 0
     assert f"brief       briefs/{week}.md" in capsys.readouterr().out
     text = (tmp_path / "library" / "briefs" / f"{week}.md").read_text()
     assert text.count("[entry:arxiv-") == 5
-    assert "[deadline:stala-2027-paper-submission-deadline]" in text
+    assert ("[deadline:stala-2027-paper-submission-deadline]" in text) == (
+        day <= dt.date(2026, 12, 11)
+    )
+    assert ("[deadline:stala-2027-author-notification]" in text) == (day <= dt.date(2027, 2, 1))
     assert "mock (no model)" in text
 
 
