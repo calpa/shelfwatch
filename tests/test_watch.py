@@ -111,8 +111,18 @@ def shown_to_the_model(a) -> str:
     return "\n".join(text for _kind, text in a.pipeline.model.seen)
 
 
+TODAY = dt.date(2026, 11, 25)
+
+
+@pytest.fixture(autouse=True)
+def cycle_clock(monkeypatch):
+    monkeypatch.setattr(
+        "shelfwatch.watch._now", lambda: dt.datetime.combine(TODAY, dt.time(), dt.UTC)
+    )
+
+
 def this_week() -> str:
-    iso = dt.date.today().isocalendar()
+    iso = TODAY.isocalendar()
     return f"{iso.year}-W{iso.week:02d}"
 
 
@@ -483,7 +493,7 @@ def test_a_remembered_skip_is_asked_again_once_a_month_has_passed(record, topic,
         for name in names(first.library, "triage"):
             path = first.library / "triage" / name
             stored = json.loads(path.read_text(encoding="utf-8"))
-            stored["decided_on"] = (dt.date.today() - dt.timedelta(days=40)).isoformat()
+            stored["decided_on"] = (TODAY - dt.timedelta(days=40)).isoformat()
             path.write_text(json.dumps(stored), encoding="utf-8")
         async with live(record(answers()), topic) as second:
             await second.pipeline.watch()
@@ -906,7 +916,7 @@ def test_the_brief_counts_an_entry_the_sandbox_workflow_dated(record, agent, top
                         "title": "Sandbox prompt injection paper",
                         "author": [],
                         "source": "sandbox",
-                        "filed_on": dt.date.today().isoformat(),
+                        "filed_on": TODAY.isoformat(),
                         "quote": "Prompt injection.",
                     }
                 )
@@ -1226,7 +1236,7 @@ def test_the_brief_quotes_the_excerpt_the_sandbox_verified(record, agent, topic)
                         "title": "Sandbox paper",
                         "author": [],
                         "source": "sandbox",
-                        "filed_on": dt.date.today().isoformat(),
+                        "filed_on": TODAY.isoformat(),
                         "quote": "Prompt injection is studied here.",
                     }
                 )
@@ -1243,7 +1253,7 @@ def test_the_brief_carries_a_watch_entrys_excerpts_and_a_sandbox_entrys_quote(re
     """The sandbox's `quote` was a fallback written as one conditional over the whole list:
     an entry with no top-level quote lost its own excerpts too, and the model was shown
     none of them."""
-    today = dt.date.today().isoformat()
+    today = TODAY.isoformat()
 
     async def scenario():
         async with agent(record(answers()), topic, model=recording_model(topic)) as a:
@@ -1340,7 +1350,7 @@ def _section(number: int, cite: str = "entry:paper-watch") -> dict:
 
 
 def _one_entry_filed_this_week(a) -> None:
-    today = dt.date.today().isoformat()
+    today = TODAY.isoformat()
     (a.library / "entries").mkdir(parents=True, exist_ok=True)
     (a.library / "entries/paper-watch.json").write_text(
         json.dumps(

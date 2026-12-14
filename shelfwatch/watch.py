@@ -68,6 +68,10 @@ class Brief:
     reason: str | None = None
 
 
+def _now() -> dt.datetime:
+    return dt.datetime.now().astimezone()
+
+
 class Pipeline:
     def __init__(
         self,
@@ -77,6 +81,8 @@ class Pipeline:
         fetcher: Fetcher,
         writer: LibraryWriter,
     ) -> None:
+        self.started = _now()
+        self.today = self.started.date()
         self.run = run
         self.model = model
         self.profile = profile
@@ -349,7 +355,7 @@ class Pipeline:
         input_id = _triage_input(payload, self.run.settings.llm)
         relative = f"triage/{candidate.file_key}-{input_id[:12]}.json"
         if self._live:
-            remembered = _remembered_skip(self._read_json(relative), input_id, dt.date.today())
+            remembered = _remembered_skip(self._read_json(relative), input_id, self.today)
             if remembered is not None:
                 self.run.candidate(
                     candidate.entry_id,
@@ -386,7 +392,7 @@ class Pipeline:
                     {
                         "id": candidate.entry_id,
                         "input": input_id,
-                        "decided_on": dt.date.today().isoformat(),
+                        "decided_on": self.today.isoformat(),
                         "model": _model_name(self.run),
                         **answer,
                         # What the run did, not only what the model said: a low score can
@@ -488,9 +494,7 @@ class Pipeline:
                 "DOI": candidate.doi,
                 "issued": {"date-parts": [[candidate.published]]} if candidate.published else None,
                 "source": candidate.source,
-                "filed": dt.datetime.now(dt.UTC)
-                .isoformat(timespec="seconds")
-                .replace("+00:00", "Z"),
+                "filed": self.started.isoformat(timespec="seconds"),
                 "provenance": {
                     "mode": self.run.settings.mode,
                     "model": _model_name(self.run),
@@ -614,7 +618,7 @@ class Pipeline:
                 )
                 self._review(f"{slug}-tainted.md", held)
                 continue
-            found = stages.date_candidates(document.text)
+            found = stages.date_candidates(document.text, self.today)
             if not found:
                 self.run.trace.append("agent", "deadlines.none", source=source.name)
                 continue
@@ -716,7 +720,7 @@ class Pipeline:
     async def _brief(self, week: str | None) -> Brief:
         run = self.run
         run.stage("brief")
-        today = dt.date.today()
+        today = self.today
         iso = today.isocalendar()
         week = week or f"{iso.year}-W{iso.week:02d}"
         items = []
