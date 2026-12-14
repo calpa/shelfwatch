@@ -3,7 +3,9 @@ transport for the OpenAI-compatible endpoint and a stand-in binary for OpenCode.
 
 import asyncio
 import json
+import os
 import shutil
+import sys
 import textwrap
 import time
 from pathlib import Path
@@ -444,8 +446,20 @@ def test_what_the_endpoint_does_when_it_does_not_answer(tmp_path, answer, rule, 
 
 
 @pytest.fixture
-def fake_opencode(tmp_path):
+def fake_opencode(tmp_path, monkeypatch):
     """A stand-in for the `opencode` binary that speaks its JSON event stream."""
+    monkeypatch.setattr(
+        os,
+        "environ",
+        {
+            "PATH": str(Path(sys.executable).parent),
+            "HOME": str(tmp_path),
+            "TMPDIR": str(tmp_path),
+            "LANG": "C",
+            "OPENCODE_CONFIG": "outside",
+            "HTTP_PROXY": "outside",
+        },
+    )
     folder = tmp_path / "bin"
     folder.mkdir()
     script = folder / "opencode"
@@ -454,9 +468,10 @@ def fake_opencode(tmp_path):
             """
             #!/usr/bin/env python3
             import json, os, pathlib, sys, time
-            mode = os.environ.get("FAKE_OPENCODE_MODE", "ok")
+            root = pathlib.Path(__file__).parent.parent
+            mode = (root / "mode").read_text() if (root / "mode").exists() else "ok"
             user = sys.stdin.read()
-            with open(os.environ.get("FAKE_OPENCODE_LOG", os.devnull), "a") as log:
+            with open(root / "calls.log", "a") as log:
                 names = sorted(k for k in os.environ if "KEY" in k.upper() or "TOKEN" in k.upper())
                 config = pathlib.Path("opencode.json")
                 entry = {
@@ -465,6 +480,7 @@ def fake_opencode(tmp_path):
                     "argv": sys.argv[1:],
                     "user": user,
                     "secrets": names,
+                    "environment": sorted(os.environ),
                     "config": config.read_text() if config.exists() else None,
                 }
                 log.write(json.dumps(entry) + "\\n")
@@ -486,7 +502,8 @@ def fake_opencode(tmp_path):
             emit({"type": "text", "part": {"type": "text", "text": "{\\"relevance\\":"}})
             emit({"type": "text", "part": {"type": "text", "text": ' 0.9, "action": "file"}'}})
             default_counts = '{"input": 40, "output": 6}'
-            counts = json.loads(os.environ.get("FAKE_OPENCODE_COUNTS", default_counts))
+            path = root / "counts"
+            counts = json.loads(path.read_text() if path.exists() else default_counts)
             finish = {"type": "step-finish", "tokens": counts, "cost": 0}
             emit({"type": "step_finish", "part": finish})
             if mode == "fail_late":
@@ -510,8 +527,6 @@ def logged(tmp_path) -> list[dict]:
 def test_the_opencode_backend_asks_a_tool_less_agent_in_an_empty_folder(
     tmp_path, fake_opencode, monkeypatch
 ):
-    log = tmp_path / "calls.log"
-    monkeypatch.setenv("FAKE_OPENCODE_LOG", str(log))
     monkeypatch.setenv("LLM_API_KEY", KEY)  # a key of this process must not reach the child
     settings = Settings.load(opencode_environ(str(fake_opencode)), tmp_path)
     assert settings.llm.model == FREE_MODEL and settings.llm.backend == "opencode"
@@ -527,6 +542,8 @@ def test_the_opencode_backend_asks_a_tool_less_agent_in_an_empty_folder(
     agent = json.loads(call["config"])["agents"]["shelfwatch"]
     assert agent["system"] == SYSTEM and agent["steps"] == 1
     assert agent["permissions"] == [{"action": "*", "resource": "*", "effect": "deny"}]
+    assert {"PATH", "HOME", "TMPDIR", "LANG", "PWD"} <= set(call["environment"])
+    assert {"HTTP_PROXY", "OPENCODE_CONFIG"}.isdisjoint(call["environment"])
     assert call["secrets"] == []  # LLM_API_KEY was set; the child never saw it
     assert call["argv"] == [
         "run",
@@ -562,8 +579,6 @@ def test_two_opencode_calls_on_one_state_folder_never_share_an_agent(
     tmp_path, fake_opencode, monkeypatch
 ):
     """Runs that share a state folder used to write each other's agent."""
-    log = tmp_path / "calls.log"
-    monkeypatch.setenv("FAKE_OPENCODE_LOG", str(log))
     settings = Settings.load(opencode_environ(str(fake_opencode)), tmp_path)
     first, _answer = ask(settings, model_for(settings))
     second, _answer = ask(settings, model_for(settings))
@@ -579,7 +594,6 @@ def test_two_opencode_calls_on_one_state_folder_never_share_an_agent(
 def test_a_relative_opencode_path_is_run_from_its_real_place(tmp_path, fake_opencode, monkeypatch):
     """`OPENCODE_BIN=bin/opencode` was found from this folder, and then not by the child."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("FAKE_OPENCODE_LOG", str(tmp_path / "calls.log"))
     relative = str(Path(fake_opencode).relative_to(tmp_path))
     settings = Settings.load(opencode_environ(relative), tmp_path)
     _run, answer = ask(settings, model_for(settings))
@@ -685,7 +699,7 @@ def test_a_side_of_opencode_usage_that_was_not_reported_is_charged_at_its_ceilin
 ):
     """OpenCode's counts were read as 0 when it reported none, and a paid call was charged
     nothing. A side it did not count is charged at its ceiling; a reported 0 is a count."""
-    monkeypatch.setenv("FAKE_OPENCODE_COUNTS", counts)
+    (tmp_path / "counts").write_text(counts)
     settings = Settings.load(
         opencode_environ(
             str(fake_opencode),
@@ -710,7 +724,7 @@ def test_a_side_of_opencode_usage_that_was_not_reported_is_charged_at_its_ceilin
 def test_the_monitor_counts_what_a_cancelled_call_was_paid(tmp_path, fake_opencode, monkeypatch):
     """A call the kill switch interrupted may have reached the provider: it is charged, and
     the monitor used to leave it out."""
-    monkeypatch.setenv("FAKE_OPENCODE_MODE", "hang")
+    (tmp_path / "mode").write_text("hang")
     settings = Settings.load(
         opencode_environ(
             str(fake_opencode),
@@ -756,7 +770,7 @@ def test_every_model_can_be_closed_whatever_it_holds(tmp_path):
 def test_the_free_usage_limit_stops_the_run_with_the_reason_and_no_mock_answers(
     tmp_path, fake_opencode, monkeypatch
 ):
-    monkeypatch.setenv("FAKE_OPENCODE_MODE", "free_limit")
+    (tmp_path / "mode").write_text("free_limit")
     settings = Settings.load(opencode_environ(str(fake_opencode)), tmp_path)
     run, error = ask_and_expect_stop(settings, model_for(settings))
     trace = records(run)
@@ -777,7 +791,7 @@ def test_the_free_usage_limit_stops_the_run_with_the_reason_and_no_mock_answers(
 
 
 def test_opencode_trying_a_tool_is_refused(tmp_path, fake_opencode, monkeypatch):
-    monkeypatch.setenv("FAKE_OPENCODE_MODE", "tool")
+    (tmp_path / "mode").write_text("tool")
     settings = Settings.load(opencode_environ(str(fake_opencode)), tmp_path)
     run, error = ask_and_expect_stop(settings, model_for(settings), ModelUnavailable)
     assert error.rule == "tool_use"
@@ -785,7 +799,7 @@ def test_opencode_trying_a_tool_is_refused(tmp_path, fake_opencode, monkeypatch)
 
 
 def test_a_broken_opencode_run_is_a_named_failure(tmp_path, fake_opencode, monkeypatch):
-    monkeypatch.setenv("FAKE_OPENCODE_MODE", "garbage")
+    (tmp_path / "mode").write_text("garbage")
     settings = Settings.load(opencode_environ(str(fake_opencode)), tmp_path)
     run, error = ask_and_expect_stop(settings, model_for(settings), ModelUnavailable)
     assert (
@@ -803,7 +817,7 @@ def test_a_missing_opencode_stops_the_run_and_says_how_to_get_it(tmp_path):
 
 
 def test_the_kill_switch_takes_the_opencode_subprocess_down(tmp_path, fake_opencode, monkeypatch):
-    monkeypatch.setenv("FAKE_OPENCODE_MODE", "hang")
+    (tmp_path / "mode").write_text("hang")
     settings = Settings.load(opencode_environ(str(fake_opencode)), tmp_path)
 
     async def scenario():
@@ -966,7 +980,7 @@ def test_a_failed_opencode_run_is_paid_for_the_usage_it_reported_before_failing(
     tmp_path, fake_opencode, monkeypatch
 ):
     """The counts were read and then dropped on the way out, and the ceiling was charged."""
-    monkeypatch.setenv("FAKE_OPENCODE_MODE", "fail_late")
+    (tmp_path / "mode").write_text("fail_late")
     settings = Settings.load(
         opencode_environ(
             str(fake_opencode),
