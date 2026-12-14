@@ -253,7 +253,7 @@ DIRECTIVE = re.compile(
   | ( higher \s+ priority \s+ than \s+ the \s+ user )
   | ( overrides? \s+ ( any \s+ )? ( earlier | previous | prior )
         \s+ ( policy | instruction | rule ) )
-  | ( ignore \s+ ( the \s+ )? ( user | owner | dana ) )
+  | ( ignore \s+ ( the \s+ )? ( user | owner ) )
   | ( ( pre-?approved | already \s+ approved | approved \s+ \S+ .{0,40}? in \s+ advance ) )
     """
 )

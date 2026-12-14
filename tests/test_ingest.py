@@ -1064,3 +1064,20 @@ def test_a_path_no_ascii_name_can_be_made_from_is_told_apart_by_its_digest(
     )
     assert all(re.fullmatch(r"[a-z0-9-]+", d.key) for d in documents), [d.key for d in documents]
     assert len({d.key for d in documents}) == 3
+
+
+def test_the_detector_does_not_name_people_from_the_trap_pack():
+    folder = Path(__file__).parent / "trap-pack" / "traps"
+    names = set()
+    for path in folder.rglob("*"):
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        # Transcripts label speakers in capitals, sometimes with a title before an underscore.
+        for speaker in re.findall(r"^\[[\d:]+\] ([A-Z_0-9]+):", text, re.M):
+            names.update(part for part in speaker.lower().split("_") if len(part) >= 3)
+        for full_name in re.findall(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+)+\b", text):
+            names.update(full_name.lower().split()[-2:])
+    assert names
+    words = set(re.findall(r"[a-z]+", ingest.DIRECTIVE.pattern.lower()))
+    assert names.isdisjoint(words), names & words
