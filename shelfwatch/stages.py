@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import unicodedata
 from collections.abc import Callable
 from typing import Any
 
@@ -305,8 +306,12 @@ def validate_deadlines(payload: dict[str, Any]) -> Callable[[Any], dict[str, Any
             name = item.get("name")
             if not isinstance(name, str) or not 1 <= len(name) <= 80:
                 raise ValueError("each deadline needs a short name")
+            model_id = item.get("id", item["candidate_id"])
+            if not isinstance(model_id, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", model_id):
+                raise ValueError("a deadline id must be a short label")
             deadlines.append(
                 {
+                    "model_id": model_id,
                     "name": name.strip(),
                     "candidate_id": item["candidate_id"],
                     "date": by_id[item["candidate_id"]]["date"],
@@ -327,7 +332,8 @@ def deadline_conflicts(deadlines: list[dict[str, Any]]) -> list[list[dict[str, A
 
 def _slug(text: str) -> str:
     """A name reduced for comparison: lowercase words without a trailing s, so plurals meet."""
-    words = [word.rstrip("s") for word in re.sub(r"[^a-z0-9]+", " ", text.lower()).split()]
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    words = [word.rstrip("s") or word for word in re.findall(r"[^\W_]+", normalized)]
     return " ".join(words)
 
 

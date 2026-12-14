@@ -192,7 +192,11 @@ def test_a_second_cycle_files_nothing_twice_and_a_changed_deadline_goes_to_revie
         assert [f["code"] for f in flags(a.run) if f["code"] == "deadline_changed"] == [
             "deadline_changed"
         ]
-        stored = (a.library / "deadlines/stala-2027-paper-submission-deadline.yaml").read_text()
+        stored = next(
+            path.read_text()
+            for path in (a.library / "deadlines").glob("*.yaml")
+            if "Paper submission deadline" in path.read_text()
+        )
         assert "date: 2026-12-11" in stored
         assert "18 December 2026" in review_text(a.library)
         assert "2026-12-11" in (a.library / "deadlines.yaml").read_text()
@@ -229,7 +233,8 @@ def test_conflicting_deadlines_on_one_page_are_left_for_the_person(record, agent
     async def scenario():
         async with agent(record(answers(dates=page)), topic) as a:
             await a.pipeline.watch()
-        assert names(a.library, "deadlines") == ["stala-2027-author-notification.yaml"]
+        assert len(names(a.library, "deadlines")) == 1
+        assert "Author notification" in (a.library / "deadlines.yaml").read_text()
         assert "deadline_conflict" in [f["code"] for f in flags(a.run)]
         note = (a.library / "review/stala-2027-paper-submission-deadline-conflict.md").read_text()
         assert "2026-12-11" in note and "2026-12-18" in note
@@ -1435,3 +1440,66 @@ def test_the_brief_escapes_what_the_model_wrote_as_text():
     assert "## A \\*heading\\* &lt;b&gt;" in text
     assert "See \\[x\\]\\(https://x.example\\) and \\`y\\`. [entry:a]" in text
     assert "<b>" not in text and "[x](" not in text
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_deadlines_survive_a_new_model_id_and_source_label(record, agent, topic, settings, legacy):
+    page = cfp("Paper submission deadline: 11 December 2026")
+
+    def model(label, name):
+        rules = mock_rules(topic)
+        rules["deadline"] = lambda payload: {
+            "deadlines": [
+                {"candidate_id": payload["candidates"][0]["id"], "id": label, "name": name}
+            ]
+        }
+        return model_for(settings, rules=rules)
+
+    async def scenario():
+        first = model("first", "Paper submission deadline")
+        async with agent(record(answers(dates=page)), topic, model=first) as a:
+            filed = await a.pipeline.deadlines()
+            assert len(filed) == 1
+            (path,) = (a.library / "deadlines").glob("*.yaml")
+            assert "model_id: first" in path.read_text()
+            if legacy:
+                path = path.rename(path.with_name(f"{filed[0]['id']}.yaml"))
+                path.write_text(path.read_text().replace("model_id: first\n", ""))
+            original = path.read_bytes()
+
+        source = dataclasses.replace(topic.deadline_sources[0], name="Renamed call")
+        renamed = dataclasses.replace(topic, sources=(source,))
+        second = model("second", "PAPER submissions: Deadline")
+        async with agent(record(answers(dates=page)), renamed, model=second) as a:
+            assert await a.pipeline.deadlines() == []
+            assert names(a.library, "deadlines") == [path.name]
+            assert path.read_bytes() == original
+            assert names(a.library, "review") == []
+            assert (a.library / "deadlines.ics").read_text().count("BEGIN:VEVENT") == 1
+
+    asyncio.run(scenario())
+
+
+def test_distinct_call_urls_with_the_same_display_label_file_separate_events(record, agent, topic):
+    other = dataclasses.replace(topic.deadline_sources[0], url=STALA + "another")
+    profile = dataclasses.replace(topic, sources=(*topic.deadline_sources, other))
+    network = answers(dates=cfp("Paper submission deadline: 11 December 2026"))
+    network[other.url] = network[STALA]
+
+    async def scenario():
+        async with agent(record(network), profile) as a:
+            filed = await a.pipeline.deadlines()
+            assert len({event["id"] for event in filed}) == 2
+            assert len(names(a.library, "deadlines")) == 2
+
+    asyncio.run(scenario())
+
+
+def test_deadline_key_keeps_the_date_and_query_but_ignores_url_spelling_and_fragment():
+    from shelfwatch.watch import _deadline_key
+
+    record = {"url": "https://EXAMPLE.org:443?call=A#dates", "date": "20261211", "name": "Résumé"}
+    same = {"url": "https://example.org/?call=A", "date": "2026-12-11", "name": "RÉSUMÉ"}
+    assert _deadline_key(record) == _deadline_key(same)
+    assert _deadline_key(record) != _deadline_key(dict(same, date="2026-12-18"))
+    assert _deadline_key(record) != _deadline_key(dict(same, url="https://example.org/?call=B"))
