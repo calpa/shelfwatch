@@ -24,6 +24,7 @@ import json
 import re
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 from shelfwatch import ingest, stages
 from shelfwatch.config import LLMSettings, download_ref, safe_url
@@ -601,6 +602,16 @@ class Pipeline:
     async def deadlines(self) -> list[dict[str, str]]:
         self.run.stage("deadlines")
         filed: list[dict[str, str]] = []
+        # Older libraries used the display label as the filename. Read the facts inside
+        # each record so a profile rename does not give the same event a second UID.
+        known = {}
+        labels = set()
+        for filename in self.writer.list_names("deadlines"):
+            record = _read_record(self.writer.read_text(f"deadlines/{filename}"))
+            if record:
+                known[_deadline_key(record)] = record
+                labels.add(record["id"])
+        events = {key[:2]: record for key, record in known.items()}
         for source in self.profile.deadline_sources:
             try:
                 document = await self._fetch_document(source.url, source.name, "page")
@@ -649,6 +660,7 @@ class Pipeline:
                 deadlines.append(
                     {
                         "id": f"{slug}-{name_slug}",
+                        "model_id": deadline["model_id"],
                         "name": deadline["name"],
                         "date": deadline["date"],
                         "source": source.name,
@@ -673,26 +685,40 @@ class Pipeline:
             for deadline in deadlines:
                 if any(deadline in group for group in conflicts):
                     continue
-                text = _yaml(deadline)
+                key = _deadline_key(deadline)
+                if key in known:
+                    continue
+                # A new date for the same event still needs the owner's decision.
+                previous = events.get(key[:2])
+                if previous:
+                    self._review(
+                        f"{previous['id']}-conflict.md", _changed_note(deadline, _yaml(previous))
+                    )
+                    self.run.flag(
+                        "deadline_changed",
+                        "medium",
+                        f"{deadline['name']} now reads {deadline['date']}",
+                    )
+                    continue
+                digest = hashlib.sha256(canonical(key).encode()).hexdigest()
+                if deadline["id"] in labels:
+                    deadline["id"] = digest
+                relative = f"deadlines/{digest}.yaml"
                 try:
-                    self.writer.write_text(f"deadlines/{deadline['id']}.yaml", text)
+                    self.writer.write_text(relative, _yaml(deadline))
+                except AlreadyFiled:
+                    # A concurrent cycle may have won the write. Never replace its record.
+                    existing = _read_record(self.writer.read_text(relative))
+                    if not existing or _deadline_key(existing) != key:
+                        raise
+                    deadline = existing
+                else:
                     filed.append(deadline)
                     self.run.trace.append(
                         "agent", "deadline.filed", id=deadline["id"], date=deadline["date"]
                     )
-                except AlreadyFiled:
-                    existing = self.writer.read_text(f"deadlines/{deadline['id']}.yaml")
-                    if existing != text:
-                        self._review(
-                            f"{deadline['id']}-conflict.md", _changed_note(deadline, existing)
-                        )
-                        self.run.flag(
-                            "deadline_changed",
-                            "medium",
-                            f"{deadline['name']} now reads {deadline['date']}",
-                        )
-                    else:
-                        filed.append(deadline)
+                known[key] = events[key[:2]] = deadline
+                labels.add(deadline["id"])
         # The calendar and the list are rebuilt from every record in the library, not from
         # what this cycle filed: a deadline held for review must not vanish from them.
         records = [
@@ -938,6 +964,15 @@ def _read_record(text: str) -> dict[str, str] | None:
 
 def _unquote(text: str) -> str:
     return json.loads(text) if text.startswith('"') else text
+
+
+def _deadline_key(record: dict[str, str]) -> tuple[str, str, str]:
+    """Keep path case and query values: two calls can share a host and a path."""
+    url = urlsplit(record["url"])
+    host = (url.hostname or "").rstrip(".")
+    port = url.port if url.port != 443 else None
+    source = canonical([url.scheme, host, port, url.path or "/", url.query])
+    return source, stages._slug(record["name"]), dt.date.fromisoformat(record["date"]).isoformat()
 
 
 def _ics(deadlines: list[dict[str, str]]) -> str:

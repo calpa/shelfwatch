@@ -133,7 +133,9 @@ def test_a_deadline_answer_may_only_pick_from_the_candidates_and_takes_its_date_
     )
     validate = stages.validate_deadlines(payload)
     assert validate({"deadlines": [{"name": "Paper", "candidate_id": "D1"}]}) == {
-        "deadlines": [{"name": "Paper", "candidate_id": "D1", "date": "2026-12-11"}]
+        "deadlines": [
+            {"name": "Paper", "candidate_id": "D1", "date": "2026-12-11", "model_id": "D1"}
+        ]
     }
     for bad in (
         {"deadlines": [{"name": "Paper", "candidate_id": "D2", "date": "2027-01-01"}]},
