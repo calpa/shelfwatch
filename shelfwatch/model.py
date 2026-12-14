@@ -41,7 +41,7 @@ from shelfwatch import events
 from shelfwatch.budget import BudgetExhausted, Reservation, estimate_tokens
 from shelfwatch.config import OUTPUT_CAP_FIELDS, LLMSettings, Settings, endpoint_origin
 from shelfwatch.control import Stopped
-from shelfwatch.redact import is_secret_name, redact, redact_text
+from shelfwatch.redact import redact, redact_text
 from shelfwatch.trace import canonical
 
 if TYPE_CHECKING:
@@ -582,7 +582,17 @@ class OpenCodeModel(_Metered):
         )
         # The child gets no credential-named variable: OpenCode is the model here, not a key
         # holder. It is told where it is: OpenCode reads PWD before the working directory.
-        environment = {n: v for n, v in os.environ.items() if not is_secret_name(n)}
+        allowed = (
+            "PATH",
+            "HOME",
+            "TMPDIR",
+            "LANG",
+            "LANGUAGE",
+            "LC_ALL",
+            "LC_CTYPE",
+            "LC_MESSAGES",
+        )
+        environment = {name: os.environ[name] for name in allowed if name in os.environ}
         environment["PWD"] = str(sandbox)
         handed_over()  # from here on the request may be out
         process = await asyncio.create_subprocess_exec(
