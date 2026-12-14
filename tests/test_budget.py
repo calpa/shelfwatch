@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import os
 import time
 
 import pytest
@@ -317,6 +318,10 @@ def test_an_unreadable_ledger_is_never_written_over(tmp_path):
     assert ledger.run_usd == pytest.approx(to_usd(1000, PRICE_IN))
 
 
+@pytest.mark.skipif(
+    getattr(os, "geteuid", lambda: 1)() == 0,
+    reason="root can write in read-only ledger directories",
+)
 def test_a_ledger_that_cannot_be_written_is_the_same_failure(tmp_path):
     """A charge nobody can write down is not an I/O error out of the blue: it is the rule
     `ledger`, so the run stops with a reason instead of failing without one."""
@@ -404,6 +409,10 @@ def test_a_hold_that_ran_out_of_time_is_charged_to_the_day_it_was_made(tmp_path)
     assert oldest.days == {made: pytest.approx(0.002)}
 
 
+@pytest.mark.skipif(
+    getattr(os, "geteuid", lambda: 1)() == 0,
+    reason="root can write in read-only ledger directories",
+)
 def test_a_call_is_counted_even_when_the_ledger_cannot_take_its_settlement(tmp_path):
     """Another run's hold ran out of time while this call was out, and writing its charge
     to the ledger failed, as on a full disk. That failure came before this call was
