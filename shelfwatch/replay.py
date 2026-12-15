@@ -59,7 +59,9 @@ class RecordedModel:
                 "replay_mismatch", f"{kind}: no recorded answer for this question"
             )
         if "failed" in record:
-            raise ModelUnavailable(record["failed"], f"{kind}: the recorded answer failed")
+            raise ModelUnavailable(
+                record["failed"], str(record.get("detail") or f"{kind}: the recorded answer failed")
+            )
         return str(record["answer"])
 
     async def aclose(self) -> None:

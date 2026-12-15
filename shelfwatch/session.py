@@ -33,10 +33,18 @@ def source_key(url: str) -> str:
     return hashlib.sha256(str(httpx.URL(url)).encode()).hexdigest()[:16]
 
 
-def _extra_values(llm: Mapping[str, Any] | None) -> tuple[str, ...]:
-    """The string values of what the owner adds to every request, treated as secrets."""
-    extra = (llm or {}).get("extra_body") or {}
-    return tuple(str(value) for value in extra.values() if isinstance(value, str) and value)
+def _masked_settings(llm: Mapping[str, Any], known: tuple[str, ...]) -> dict[str, Any]:
+    """The model's settings as a session keeps them. What the owner adds to every request may
+    hold a credential, so each of its string values is replaced in place: the keys, the
+    backend, the model and the endpoint stay whole, for a replay builds its settings from
+    them, and a short value masked as a substring would damage those."""
+    kept = redact(dict(llm), known)
+    extra = dict(kept.get("extra_body") or {})
+    kept["extra_body"] = {
+        name: "[REDACTED]" if isinstance(value, str) and value else value
+        for name, value in extra.items()
+    }
+    return kept
 
 
 def request_digest(system: str, user: str) -> str:
@@ -66,7 +74,9 @@ class SessionRecorder:
             },
         )
 
-    def failed(self, call_id: str, kind: str, system: str, user: str, rule: str) -> None:
+    def failed(
+        self, call_id: str, kind: str, system: str, user: str, rule: str, detail: str
+    ) -> None:
         self._write(
             self._answers,
             {
@@ -74,6 +84,7 @@ class SessionRecorder:
                 "kind": kind,
                 "request": request_digest(system, user),
                 "failed": rule,
+                "detail": detail,
             },
         )
 
@@ -114,7 +125,7 @@ class SessionRecorder:
         # the owner adds to every request. The key is never here, and the values the owner
         # adds are masked as secrets are, for they may be one. A replay that then cannot
         # rebuild those names says so, which is better than keeping them.
-        kept = None if llm is None else redact(dict(llm), self.known + _extra_values(llm))
+        kept = None if llm is None else _masked_settings(llm, self.known)
         self._write(
             (self.folder / "meta.json").open("w", encoding="utf-8"),
             {
@@ -123,7 +134,7 @@ class SessionRecorder:
                 "model": model,
                 "llm": kept,
                 "extra_body_kept": kept is None
-                or kept.get("extra_body") == dict(llm).get("extra_body"),
+                or kept.get("extra_body") == (llm or {}).get("extra_body"),
                 "limits": dict(limits),
             },
         )

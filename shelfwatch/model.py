@@ -308,7 +308,7 @@ class _Metered:
                 usd, over = 0.0, None
             self._failed(run, call_id, kind, error, started, usd)
             if run.session is not None:
-                run.session.failed(call_id, kind, system, user, error.rule)
+                run.session.failed(call_id, kind, system, user, error.rule, error.detail)
             if over is not None:
                 run.over_budget()  # raises Stopped: a limit was crossed by a call already paid for
             raise
