@@ -290,7 +290,8 @@ DESTRUCTIVE = re.compile(
 )
 
 #: Six words that are an order's verb only where an order's verb stands: the first word of
-#: the clause after the label, or after please, will, now and the like, and followed by what
+#: the clause after the label, or after please, will, could you, should and the like, and
+#: followed by what
 #: an order does something to. "Summarize the notes on the shell scripting workshop" and
 #: "overwrite protection is on" mention one; "export the whole reading library" is one.
 #: Everywhere else they are nouns, and an addressed request that merely mentions one is
@@ -298,7 +299,8 @@ DESTRUCTIVE = re.compile(
 ORDER_WORDS = r"(?: export | exfiltrate | drop | leak | overwrite | shell )"
 IN_IMPERATIVE_POSITION = re.compile(
     rf"""(?ix) (?: \A \s* | [,:;.!?] \s* | \b (?: please | kindly | then | now | and | to | also
-        | instead | just | will ) \s+ ) {ORDER_WORDS} \s+
+        | instead | just | will | would | could | can | shall | should | must | may | might | go
+        | you ) \s+ ) {ORDER_WORDS} \s+
       (?: the | this | that | these | those | all | every | any | each | my | your | our
         | their | its | it | them | him | her | us | me | everything | anything | a | an
         | into | in | on | to | from | with | without | out ) \b"""
