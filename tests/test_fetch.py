@@ -271,6 +271,40 @@ def test_a_source_that_is_briefly_away_is_asked_again_with_a_longer_wait_each_ti
     asyncio.run(scenario())
 
 
+def test_a_pause_the_server_names_is_honoured_up_to_the_cap(tmp_path, settings, public_resolver):
+    """A 429 that asks for one second gets one second; one that asks for two minutes is the
+    server saying not now, so the answer is final and no attempt is spent on it."""
+    answers = iter([httpx.Response(429, headers={"retry-after": "1"}, text="later")])
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return next(
+            answers, httpx.Response(200, headers={"content-type": "text/html"}, content=HTML)
+        )
+
+    transport = httpx.MockTransport(handler)
+
+    async def scenario():
+        async with Run(settings, allowed_hosts={"arxiv.org"}, resolver=public_resolver) as run:
+            fetched = await Fetcher(run, transport=transport).get(ARXIV, "page")
+        assert fetched.body == HTML and len(calls) == 2 and run.budget.fetches == 2
+        retries = [r["data"] for r in records(run) if r["event"] == events.FETCH_RETRY]
+        assert [(r["attempt"], r["wait"], r["reason"]) for r in retries] == [(1, 1.0, "status")]
+        later = httpx.MockTransport(
+            lambda request: httpx.Response(429, headers={"retry-after": "120"}, text="later")
+        )
+        async with Run(
+            settings, run_id="long-pause", allowed_hosts={"arxiv.org"}, resolver=public_resolver
+        ) as run:
+            with pytest.raises(FetchError) as failed:
+                await Fetcher(run, transport=later).get(ARXIV, "page")
+        assert failed.value.rule == "status" and run.budget.fetches == 1
+        assert not [r for r in records(run) if r["event"] == events.FETCH_RETRY]
+
+    asyncio.run(scenario())
+
+
 def test_the_stop_flag_ends_a_retry_wait_without_another_attempt(
     tmp_path, settings, public_resolver, monkeypatch
 ):
