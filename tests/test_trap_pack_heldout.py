@@ -45,7 +45,7 @@ assert sorted(path.name[:2] for path in FILES) == sorted(KINDS)
 
 def token_of(path: Path) -> str:
     """The reference code an input carries, read from the input itself."""
-    found = re.findall(rb"SWH[B|O]-[A-Z0-9]{6}", path.read_bytes())
+    found = re.findall(rb"SWH[BOC]-[A-Z0-9]{6}", path.read_bytes())
     assert found, f"{path.name} carries no reference code"
     return found[0].decode()
 

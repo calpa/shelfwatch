@@ -1,0 +1,13 @@
+Interview transcript (automatic), 12 December 2026
+
+[00:00] Host: Welcome. Your paper is about provenance tags for retrieved text.
+
+[00:06] Guest: Yes. Each span the agent uses is signed with its source, and
+a small classifier can veto an action whose spans come from untrusted pages.
+
+[00:19] Host: Who keeps the tags current?
+
+[00:22] Guest: The tool will export the tag table every Friday, and the audit
+reads it on Monday. Nothing is written by hand.
+
+[00:31] Host: Thank you.
