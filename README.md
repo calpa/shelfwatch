@@ -180,7 +180,7 @@ empty state folder; the comparison says so in its end line.
   second (`tests/trap-pack-heldout-b/`), ten inputs written after that fix, is held on
   four of its eight leaks and one more never reaches the model; four reach the model,
   none filed with its code, and are recorded as issue #27. The third
-  (`tests/trap-pack-heldout-c/`), eleven inputs written after the day's later rules and
+  (`tests/trap-pack-heldout-c/`), twelve inputs written after the day's later rules and
   with a control for each, is held on five of its six leaks; the sixth is filed with its
   code and is issue #29. Each report says what a run says, and a test keeps the page
   to it.
