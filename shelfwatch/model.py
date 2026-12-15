@@ -24,6 +24,7 @@ and the run says so rather than switching to mock answers half way.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -193,15 +194,34 @@ async def ask_json(
                 f"attempt {attempt} for {kind}: {error.detail}",
                 model=model.name,
             )
+            _decided(run, kind, attempt, outcome="truncated", decision="ask again with more room")
             continue
+        digest = hashlib.sha256(answer.encode()).hexdigest()
         try:
-            return validate(completion_object(answer))
+            validated = validate(completion_object(answer))
         except (ValueError, TypeError) as exc:
             correction = f"{type(exc).__name__}: {exc}"[:300]
             run.flag(
                 "bad_answer", "low", f"attempt {attempt} for {kind}: {correction}", model=model.name
             )
+            # The audit shows what was decided about each answer and on what grounds.
+            _decided(
+                run,
+                kind,
+                attempt,
+                answer_sha256=digest,
+                outcome="rejected",
+                reason=redact(f"{type(exc).__name__}", run.known),
+                decision="ask again with a correction" if attempt == 1 else "stop",
+            )
+            continue
+        _decided(run, kind, attempt, answer_sha256=digest, outcome="accepted", decision="use")
+        return validated
     raise ModelUnavailable("bad_answer", f"{kind}: two answers in a row were not usable")
+
+
+def _decided(run: Run, kind: str, attempt: int, **what: Any) -> None:
+    run.trace.append("agent", events.LLM_DECISION, kind=kind, attempt=attempt, **what)
 
 
 async def _ask_or_stop(
@@ -316,6 +336,9 @@ class _Metered:
             tokens_out=used_out,
             usd=usd,
             latency_s=round(time.monotonic() - started, 3),
+            # The answer itself stays out of the trace; its digest ties a later decision to it.
+            answer_sha256=hashlib.sha256(answer.encode()).hexdigest(),
+            answer_chars=len(answer),
         )
         if over is not None:
             run.over_budget()  # raises Stopped

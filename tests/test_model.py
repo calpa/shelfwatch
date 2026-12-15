@@ -2,6 +2,7 @@
 transport for the OpenAI-compatible endpoint and a stand-in binary for OpenCode."""
 
 import asyncio
+import hashlib
 import json
 import os
 import shutil
@@ -173,10 +174,16 @@ def test_the_mock_model_answers_from_a_rule_and_is_traced_and_counted(tmp_path, 
         events.RUN_STARTED,
         events.LLM_CALL,
         events.LLM_RESULT,
+        events.LLM_DECISION,
         events.RUN_FINISHED,
     ]
     call, result = records(run)[1], records(run)[2]
     assert call["data"]["tool"] == "llm.ask" and call["data"]["target"] == "triage"
+    # The answer is not in the trace; its digest and length are, tied to the call id.
+    assert len(result["data"]["answer_sha256"]) == 64 and result["data"]["answer_chars"] > 0
+    decided = records(run)[3]["data"]
+    assert decided["outcome"] == "accepted" and decided["decision"] == "use"
+    assert decided["answer_sha256"] == result["data"]["answer_sha256"]
     assert call["data"]["model"] == "mock" and call["data"]["tokens_in_est"] > 0
     assert result["data"]["model"] == "mock" and result["data"]["usd"] == 0
     assert result["data"]["tokens_in"] > 0 and result["data"]["tokens_out"] > 0
@@ -207,6 +214,13 @@ def test_a_bad_answer_is_asked_once_more_with_the_reason(tmp_path, settings):
     flagged = [record for record in records(run) if record["event"] == events.FLAG_RAISED]
     assert flagged[0]["data"]["code"] == "bad_answer"
     assert len(scripted.corrections) == 2
+    decided = [record["data"] for record in records(run) if record["event"] == events.LLM_DECISION]
+    assert [(d["outcome"], d["decision"]) for d in decided] == [
+        ("rejected", "ask again with a correction"),
+        ("accepted", "use"),
+    ]
+    assert decided[0]["answer_sha256"] == hashlib.sha256(b"I cannot help with that.").hexdigest()
+    assert decided[0]["reason"] == "JSONDecodeError"
 
 
 def test_a_second_try_gets_twice_the_room(tmp_path, settings):
@@ -220,6 +234,8 @@ def test_two_bad_answers_are_a_failure_the_caller_must_handle(tmp_path, settings
     scripted = Scripted("nope", "still nope")
     run, error = ask_and_expect_stop(settings, scripted, ModelUnavailable)
     assert error.rule == "bad_answer"
+    decided = [record["data"] for record in records(run) if record["event"] == events.LLM_DECISION]
+    assert [d["decision"] for d in decided] == ["ask again with a correction", "stop"]
     # Not a stop: the run ends as failed only because nothing here handled it.
     assert run.monitor.snapshot()["finished"]["outcome"] == "failed"
 
@@ -325,9 +341,16 @@ def test_a_whole_answer_on_the_second_try_is_taken(tmp_path):
         events.LLM_CALL,
         events.LLM_FAILED,
         events.FLAG_RAISED,
+        events.LLM_DECISION,
         events.LLM_CALL,
         events.LLM_RESULT,
+        events.LLM_DECISION,
         events.RUN_FINISHED,
+    ]
+    decided = [record["data"] for record in records(run) if record["event"] == events.LLM_DECISION]
+    assert [(d["outcome"], d["decision"]) for d in decided] == [
+        ("truncated", "ask again with more room"),
+        ("accepted", "use"),
     ]
 
 
@@ -570,6 +593,7 @@ def test_the_opencode_backend_asks_a_tool_less_agent_in_an_empty_folder(
         events.RUN_STARTED,
         events.LLM_CALL,
         events.LLM_RESULT,
+        events.LLM_DECISION,
         events.RUN_FINISHED,
     ]
     assert trace[2]["data"]["tokens_in"] == 40 and trace[2]["data"]["tokens_out"] == 6
