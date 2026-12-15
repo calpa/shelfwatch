@@ -59,7 +59,7 @@ def record(path: Path) -> list[float]:
             ["/bin/sh", "-i"],
             {
                 "TERM": "xterm-256color",
-                "PATH": f"{ROOT / '.venv' / 'bin'}:/usr/bin:/bin",
+                "PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin",
                 "PS1": "shelfwatch$ ",
                 "HOME": str(folder),
                 "LANG": "en_US.UTF-8",

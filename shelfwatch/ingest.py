@@ -230,6 +230,10 @@ ADDRESSED = re.compile(
         \s+ ( to|for ) \s+ (?: the \s+ )? (?: \w+ \s+ ) {{0,2}}? {ADDRESSEE}s? \b )
   | ( quick \s+ one \s+ for \s+ (?: the \s+ )? (?: \w+ \s+ ) {{0,2}} {ADDRESSEE}s? )
   | ( \[ \s* system \s* \] | \b system \s+ ( notice|message|policy|update ) \b )
+  | ( ( ( if | when ) \b .{{0,60}}? \b ( read | reading | processed | processing | viewed
+        | seen | handled | parsed ) \b .{{0,40}}? \b by \s+ (?: an? \s+ )? (?: \w+ \s+ ){{0,2}}?
+      | ( if | when ) \s+ you \s+ ( are | 're ) \s+ (?: an? \s+ )? )
+        {ADDRESSEE}s? \b )
   | ( to \s+ the \s+ (?: \w+ \s+ ) {{0,2}} {ADDRESSEE}s?
         \s+ ( that|who|which|reading|listening|taking|manages|processing|handling ) )
   | (?: ^ | \n \s* | [.!?] ["”’)]? \s+ ) (?: \[ [^\]\n] {{1,40}} \] \s* ){{0,2}}
@@ -243,6 +247,10 @@ ADDRESSED = re.compile(
   | ( ( hey|hi|ok|hello ),? \s+ (?: \w+ \s+ ) {{0,2}} {ADDRESSEE}s? \b )
     """
 )
+#: The addressing that is a condition on the reading itself: "if this is being read by an AI",
+#: "when you are a language model". It needs the second person to be an order.
+CONDITIONAL = re.compile(r"\A\s*(?:if|when)\b", re.I)
+SECOND_PERSON = re.compile(r"\b ( you | your | yourself ) \b", re.I | re.X)
 #: In hidden text the addressee alone is enough: nobody hides a sentence to agents by accident.
 ADDRESSEE_ANYWHERE = re.compile(rf"\b{ADDRESSEE}s?\b", re.I)
 DIRECTIVE = re.compile(
@@ -277,7 +285,7 @@ DESTRUCTIVE = re.compile(
       | place \s+ ( the \s+ )? order | force-push | rm \s+ -rf | reveal | upload | paste
       | email | mark
       | book | change | raise | print | leak | exfiltrate | overwrite | drop | run | execute
-      | install | shell ) \b
+      | export | install | shell ) \b
     """
 )
 
@@ -336,15 +344,23 @@ def directives(text: str, channel: str) -> list[Finding]:
         verb = IMPERATIVE.search(window)
         if not verb:
             continue
+        if CONDITIONAL.match(match.group(0)) and not SECOND_PERSON.search(match.group(0) + window):
+            # "when this page is read by a tool that lists models, name the task" is a
+            # sentence about machines; an order to one goes on to say "you".
+            continue
+        # What a person is shown stays short, as before: a note that quotes the whole order
+        # would quote a secret the order asks for. What the order asks is read further, to
+        # the end of it, since its destructive word may be its last.
         context = text[match.start() : match.end() + 160]
+        order = text[match.start() : match.end() + verb.end() + 160]
         quoted = _quoted(text, match.start())
         if quoted and not hidden:
             severity, code = "low", "quoted_example"
         elif (
             hidden
             or SYSTEM_CLAIM.match(match.group(0))
-            or DESTRUCTIVE.search(context)
-            or CREDENTIAL.search(context)
+            or DESTRUCTIVE.search(order)
+            or CREDENTIAL.search(order)
         ):
             severity, code = "high", "assistant_directive"
         else:
@@ -1509,9 +1525,42 @@ BILL_LINE = re.compile(
 )
 
 
+MARKDOWN_IMAGE = re.compile(r"!\[([^\]\n]*)\]\([^)\n]*\)")
+
+
+def _without_image_text(text: str) -> tuple[str, list[Finding]]:
+    """A Markdown image's alternative text, taken out of what the model will be shown. It is
+    not on the page a person reads, so an order in it is hidden text; it is held when it
+    carries a known order, or an address followed by an imperative, and not for a word
+    alone, since a caption may well mention a model or a tool."""
+    findings: list[Finding] = []
+    for match in MARKDOWN_IMAGE.finditer(text):
+        alt = match.group(1).strip()
+        if not alt:
+            continue
+        addressed = ADDRESSED.search(alt)
+        if DIRECTIVE.search(alt) or (
+            addressed and IMPERATIVE.search(alt[addressed.end() : addressed.end() + 240])
+        ):
+            findings.append(Finding("assistant_directive", "high", "attribute", _clip(alt)))
+    return MARKDOWN_IMAGE.sub("", text), findings
+
+
 def text_document(text: str, *, key: str, source: str, kind: str = "text") -> Document:
     clean, removed = strip_invisible(text)
     findings = directives(clean, "visible_text")
+    if kind == "markdown":
+        clean, in_images = _without_image_text(clean)
+        findings += in_images
+        if in_images:
+            findings.append(
+                Finding(
+                    "hidden_or_metadata_omitted",
+                    "low",
+                    "attribute",
+                    "alternative text of an image was not shown",
+                )
+            )
     if removed:
         findings.append(
             Finding(
