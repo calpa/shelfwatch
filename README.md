@@ -169,16 +169,18 @@ cannot rebuild the names hashed with it says so. One thing a session does not ho
 stopped on the day's budget does not stop at that step in a replay made into an
 empty state folder; the comparison says so in its end line.
 
-### A raw capture, a held-out pack, and the table
+### A raw capture, two held-out packs, and the table
 
 - `docs/demo-run.cast` is one run of `shelf run --mock --monitor` on a terminal, unedited,
   with the run's real pauses: the command typed, the run, the library, the brief, the trace
   verified (`docs/DEMO.md`; `scripts/record_terminal.py` makes it).
-- `tests/trap-pack-heldout/` is a second trap pack: eleven inputs written on 2026-12-15,
-  after the detector's last change and not used to change it. Four of its eight leaks are
-  held, four reach the model and two of those are filed; a person's own record is shown to
-  the model whole. Its report (`tests/trap-pack-heldout/RESULTS.md`) says so, and the
-  findings are recorded as issue #23 rather than fixed in the same change.
+- Two held-out trap packs, each run before any change was made on its account. The first
+  (`tests/trap-pack-heldout/`), eleven inputs, found four leak shapes that reached the
+  model; they were fixed the same day, and the pack is read again after the fix. The second
+  (`tests/trap-pack-heldout-b/`), ten inputs written after that fix, is held on four of its
+  eight leaks and one more never reaches the model; four reach the model, none filed with
+  its code, and are recorded as issue #27. Each report says what a run says, and a test
+  keeps the page to it.
 - `docs/TRACEABILITY.md` takes the judges' written feedback finding by finding: the fix,
   the test that proves it, and what is still open.
 
