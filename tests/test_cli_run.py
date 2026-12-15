@@ -60,7 +60,9 @@ def test_run_in_mock_mode_reads_the_recorded_sources_and_files_a_library(
     assert len(list((library / "entries").glob("arxiv-*.json"))) == 5
     assert len(list((library / "pdfs").glob("*.pdf"))) == 5
     assert (library / "deadlines.ics").read_text().count("BEGIN:VEVENT") == 3
-    assert not (library / "review").exists()
+    # Nothing is held. The one note is a finding on a paper's first pages, for the person to
+    # judge, and not a hold (#34).
+    assert [p.name for p in (library / "review").glob("*")] == ["arxiv-2611.34188-pdf-findings.md"]
     trace = next((tmp_path / "traces").glob("*.jsonl"))
     capsys.readouterr()
     assert main(["verify-trace", str(trace)], environ=env) == 0
