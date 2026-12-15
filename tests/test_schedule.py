@@ -36,6 +36,10 @@ TUESDAY = dt.datetime(2026, 12, 15, 9, 30, tzinfo=ZONE)
         ("0 0 15 * 5", "2026-12-18 00:00"),
         ("0 0 1 * *", "2027-01-01 00:00"),
         ("0 0 * * 1", "2026-12-21 00:00"),
+        # A field that names every value without a star is still restricted, as cron reads it.
+        ("0 0 1-31 * 1", "2026-12-16 00:00"),
+        ("49 14 6-17 1 0-6", "2027-01-01 14:49"),
+        ("23 17 28 11 1-7", "2027-11-01 17:23"),
     ],
 )
 def test_the_next_time_an_expression_names(expression, expected):
@@ -229,7 +233,7 @@ def test_the_scheduler_runs_each_cycle_as_the_table_says_and_ends_on_the_stop_fl
     assert out.count("starting watch") == 1
     assert "stop flag is set (STOP file: enough for today)" in out
     kept = schedule.cycles(clock.state)
-    assert [c["command"] for c in kept] == ["watch"] and kept[0]["trigger"] == "schedule"
+    assert [c["command"] for c in kept] == ["run"] and kept[0]["trigger"] == "schedule"
     # The summary each cycle printed is the kept one, and the status view shows it.
     assert any(line.startswith("status      ") for line in kept[0]["summary"])
     assert main(["status"], environ=env) == 0

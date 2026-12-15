@@ -177,6 +177,7 @@ class Pipeline:
             unread=list(self.unread),
         )
         self.run.stage("done")
+        self._record_completion()
         return dict(self.counts)
 
     async def ingest(self, documents: list[Document]) -> dict[str, int]:
@@ -253,7 +254,6 @@ class Pipeline:
                         "system",
                     )
                     raise Stopped(self.run.control.reason) from error
-        self._record_completion()
         return dict(self.counts)
 
     def _flag_high(self, candidate: Candidate) -> None:

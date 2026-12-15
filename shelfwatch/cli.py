@@ -464,7 +464,7 @@ async def _one_run(
                 stopped = error
     finally:
         if "opened" in locals():
-            _report(opened, stopped, say)
+            _report(opened, stopped, say, cycle=args.command in ("run", "brief"))
             try:
                 schedule.keep_cycle(
                     settings.state_dir,
@@ -530,8 +530,11 @@ async def _open(settings: Settings, profile: Profile, output: MonitorOutput | No
 
 
 def _report(
-    opened: _Opened, stopped: Stopped | BudgetExhausted | None, write: Callable[[str], None]
-):
+    opened: _Opened,
+    stopped: Stopped | BudgetExhausted | None,
+    write: Callable[[str], None],
+    cycle: bool = True,
+) -> None:
     """What happened, in a few lines. The mode comes first, so a mock run cannot be mistaken."""
     run, counts = opened.run, opened.pipeline.counts
     model = describe(run.settings)
@@ -563,7 +566,9 @@ def _report(
     review = _review_names(run.settings.library_root)
     write(f"mode        {line}")
     write(f"outcome     {outcome}")
-    write(f"status      {_status(opened)}")
+    if cycle:
+        # A document read is not a cycle and has no completion word.
+        write(f"status      {_status(opened)}")
     if unread:
         write(f"sources     unread: {', '.join(unread)}")
     write(
@@ -683,7 +688,13 @@ def _scheduler(
     def start(name: str) -> bool:
         work = _watch if name == "watch" else _brief
         cycle = argparse.Namespace(
-            **{**vars(args), "command": name, "week": None, "trigger": "schedule"}
+            **{
+                **vars(args),
+                # A watch entry is a full cycle, the `run` command; the rest are themselves.
+                "command": "run" if name == "watch" else name,
+                "week": None,
+                "trigger": "schedule",
+            }
         )
         started.append((name, planned[name]))
         again = _drive(cycle, env, work) != STOPPED
