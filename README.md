@@ -53,6 +53,10 @@ and writes to real disk.
   2026-11-29, to the week's brief
 - [Sandbox demo video](docs/sandbox-demo.mp4) and [its run trace](traces/demo-video.jsonl)
 - [The videos and the recording checklist](docs/DEMO.md) and [release gate](docs/RELEASE.md)
+- [A raw terminal capture of one mock run](docs/demo-run.cast), unedited, with the real pauses
+  of the run, and the script that made it (`scripts/record_terminal.py`)
+- [From each judge finding to what was done](docs/TRACEABILITY.md): the fix, the test that
+  proves it, and what is still open
 
 ## The same cycle on real sources, still with no key and no network
 
