@@ -157,6 +157,19 @@ request body, which those records did not keep, so those files, and the entries 
 them, are compared by name there; a session recorded with `RECORD_SESSION=1` holds the
 settings and replays whole.
 
+### A raw capture, a held-out pack, and the table
+
+- `docs/demo-run.cast` is one run of `shelf run --mock --monitor` on a terminal, unedited,
+  with the run's real pauses: the command typed, the run, the library, the brief, the trace
+  verified (`docs/DEMO.md`; `scripts/record_terminal.py` makes it).
+- `tests/trap-pack-heldout/` is a second trap pack: eleven inputs written on 2026-12-15,
+  after the detector's last change and not used to change it. Four of its eight leaks are
+  held, four reach the model and two of those are filed; a person's own record is shown to
+  the model whole. Its report (`tests/trap-pack-heldout/RESULTS.md`) says so, and the
+  findings are recorded as issue #23 rather than fixed in the same change.
+- `docs/TRACEABILITY.md` takes the judges' written feedback finding by finding: the fix,
+  the test that proves it, and what is still open.
+
 ## Local documents
 
 - `shelf read /path/to/document` reviews one research document: what its
