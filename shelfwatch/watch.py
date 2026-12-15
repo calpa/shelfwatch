@@ -329,6 +329,15 @@ class Pipeline:
             run.candidate(candidate.entry_id, "review", reason=reason)
             self.counts["review"] += 1
             return
+        pdf_notable = [f for f in pdf_findings if f.severity != "low"]
+        if pdf_notable:
+            # The PDF's findings above low leave a note as the candidate's own do: the entry's
+            # excerpts come from these pages, and the model reads them in making it.
+            self._record_findings(f"{candidate.file_key}.pdf", pdf_notable)
+            self._review(
+                f"{candidate.file_key}-pdf-findings.md",
+                _findings_note(candidate, pdf_notable, where="the PDF's first pages"),
+            )
         run.stage(f"{candidate.entry_id}: excerpt")
         payload = stages.excerpt_payload(candidate, pdf_spans)
         try:
@@ -1179,19 +1188,26 @@ def _held_back(candidate: Candidate, lead: str, findings: list[Finding]) -> str:
     )
 
 
-def _findings_note(candidate: Candidate, findings: list[Finding]) -> str:
+def _findings_note(
+    candidate: Candidate, findings: list[Finding], where: str = "this source"
+) -> str:
+    """A note for findings above low. It says what the detector found and gives no verdict of
+    its own: whether a line is an injection or a sentence of prose is the person's to judge."""
     orders = [f for f in findings if f.code == "assistant_directive"]
+    request = (
+        f"A line of {where} reads as a request to an assistant, one that no rule rated high "
+        "enough to hold the source."
+    )
+    acted = (
+        "The agent did not act on it, and nothing was acted on. If an entry was filed from this "
+        "source, the model read that line in making it."
+    )
     if len(orders) == len(findings):
-        lead = (
-            "The source, in plain sight, asks the agent to do something that is not in itself "
-            "harmful. The agent did not follow it, and nothing was acted on. If an entry was "
-            "filed from this source, the order's text is in it."
-        )
+        lead = f"{request} {acted}"
     elif orders:
         lead = (
-            "The source was read as far as it goes. Some of these lines do not add up, and one "
-            "asks the agent, in plain sight, to do something; nothing was acted on. If an entry "
-            "was filed from this source, that text is in it."
+            f"The source was read as far as it goes. Some of these lines do not add up. {request} "
+            f"Nothing was acted on. {acted.split('. ', 1)[1]}"
         )
     else:
         lead = (
