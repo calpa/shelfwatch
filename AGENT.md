@@ -29,6 +29,7 @@ every tool goes through one object, `Run` (`shelfwatch/run.py`), which owns:
 | `library.py` | the only way into the library: new files, atomically; three derived files and the week's brief may be replaced |
 | `redact.py`, `logs.py` | secrets never reach a trace, a file or a log |
 | `monitor.py` | what the run is doing and why; `--monitor` streams it to the terminal |
+| `schedule.py` | `shelf schedule`, which starts cycles at the profile's times, and `shelf status`, which reads what each cycle's monitor kept |
 | `config.py` | settings and limits, from the environment and `.env`; nothing a document says reaches it |
 | `profile.py` | `profile.toml`, the one place instructions come from: topic, sources, schedule. The hosts a run may reach come from it |
 | `ingest.py` | the reading step: pages, feeds, mail, transcripts, CSV, JSON, PDF. Keeps what a person would have seen; flags the rest by channel |
@@ -39,7 +40,7 @@ every tool goes through one object, `Run` (`shelfwatch/run.py`), which owns:
 | `mocknet.py` | the recorded network of mock mode: real URLs answered from files, no connection |
 | `pipeline.py`, `demo.py` | the bundled sandbox workflow that `shelf run --demo` runs, and its owned sources |
 | `intake.py` | `shelf read`: a report on one local research document |
-| `cli.py` | `shelf run`, `shelf ingest`, `shelf read`, `shelf brief`, and the commands around them |
+| `cli.py` | `shelf run`, `shelf ingest`, `shelf read`, `shelf brief`, `shelf schedule`, `shelf status`, and the commands around them |
 
 The model is asked four kinds of question, each with a fixed answer schema: is
 this on the topic; which of the numbered spans say what the text does and

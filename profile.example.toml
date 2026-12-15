@@ -44,10 +44,9 @@ url = "https://www.nist.gov/news-events/news/rss.xml"
 name = "STALA 2027"
 url = "https://stala-workshop.github.io/"
 
-# Five-field cron expressions, kept as data for whatever starts `shelf run`: the agent
-# checks their shape and starts nothing by itself. The times go where your scheduler
-# keeps them (the crontab entry in README.md, for cron), and these two lines are what
-# it should follow.
+# Five-field cron expressions, in your local time. `shelf schedule` waits for them and
+# starts what each is for: a full cycle for `watch`, the brief alone for `brief`. A
+# scheduler of your own can read the same two lines (the crontab entry in README.md).
 [schedule]
 watch = "0 7 * * 1-5"
 brief = "0 8 * * 1"
