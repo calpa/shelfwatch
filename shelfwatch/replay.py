@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 
 from shelfwatch import clock
-from shelfwatch.budget import BudgetExhausted
+from shelfwatch.budget import BudgetExhausted, Budgets
 from shelfwatch.config import LLMSettings, Settings
 from shelfwatch.control import Stopped
 from shelfwatch.fetch import Fetcher
@@ -88,19 +88,42 @@ class RecordedNet(httpx.AsyncBaseTransport):
 
 
 def _as_recorded(session: Session, settings: Settings) -> Settings:
-    """A live recording is replayed as a live run: what a run does only when a model is
-    paid for, such as keeping a triage's record, is part of what was recorded."""
+    """The settings a replay runs under. A live recording is replayed as a live run: what a
+    run does only when a model is paid for, such as keeping a triage's record, is part of
+    what was recorded. The limits are the ones the run started with, so a run a limit
+    stopped stops its replay at the same step. A replay never records a session of its own,
+    whatever the environment says: it must not write into the recording it replays."""
+    settings = replace(settings, record_session=False, budgets=_budgets(session, settings.budgets))
     if session.meta.get("mode") != "live":
         return settings
-    model = LLMSettings(model=str(session.meta["model"]), **session.meta.get("llm", {}))
-    return replace(settings, mode="live", llm=model)
+    llm = {**(session.meta.get("llm") or {}), "model": str(session.meta["model"])}
+    return replace(settings, mode="live", llm=LLMSettings(**llm))
+
+
+def _budgets(session: Session, budgets: Budgets) -> Budgets:
+    """The limits the run started with, where the session kept them."""
+    limits = session.meta.get("limits") or {}
+    kept = {
+        "run_usd": limits.get("run_limit_usd"),
+        "daily_usd": limits.get("day_limit_usd"),
+        "total_usd": limits.get("total_limit_usd"),
+        "report_at_usd": limits.get("report_at_usd"),
+        "llm_calls": limits.get("llm_call_limit"),
+        "fetches": limits.get("fetch_limit"),
+    }
+    return replace(budgets, **{name: value for name, value in kept.items() if value is not None})
 
 
 def _aside(session: Session) -> str:
-    """What the recording does not hold of the model's settings, if anything. A triage
-    record is named by a hash of the question and of those settings, so without them its
-    name, and the entry that cites it, cannot be rebuilt whole."""
-    return "" if session.meta.get("mode") != "live" or session.meta.get("llm") else "the input id"
+    """What the recording does not hold, if anything: the owner's extra request body, which
+    is hashed into a triage record's name and so into the entry that cites it. Said only
+    when the recorded trace wrote such a file; a trace without them compares whole."""
+    if session.meta.get("mode") != "live":
+        return ""
+    if session.meta.get("llm") and session.meta.get("extra_body_kept", True):
+        return ""
+    wrote = {str(data.get("path")) for data in _events(session.trace, "file.written")}
+    return "the input id" if any(p.startswith(("triage/", "entries/")) for p in wrote) else ""
 
 
 async def replay(session: Session, settings: Settings, profile: Profile) -> list[str]:
@@ -126,11 +149,9 @@ async def replay(session: Session, settings: Settings, profile: Profile) -> list
             try:
                 await pipeline.watch()
                 await pipeline.brief()
-            except (Stopped, BudgetExhausted, ModelUnavailable) as error:
-                return [
-                    f"the replay stopped where the run did not: {type(error).__name__}: {error}"
-                ]
-            finally:
+            except (Stopped, BudgetExhausted, ModelUnavailable):
+                pass  # the replay's own trace says where it stopped; the comparison says
+            finally:  # whether the run stopped there too
                 trace_path = run.trace.path
     rows = _rows(trace_path)
     said = differences(session.trace, rows, aside=_aside(session))
@@ -172,10 +193,8 @@ async def replay_document(
             try:
                 documents = [document async for document in read_paths(run, [path], own=own)]
                 await pipeline.ingest(documents)
-            except (Stopped, BudgetExhausted, ModelUnavailable) as error:
-                return [
-                    f"the replay stopped where the run did not: {type(error).__name__}: {error}"
-                ]
+            except (Stopped, BudgetExhausted, ModelUnavailable):
+                pass  # as above: where the replay stopped is for the comparison to say
             finally:
                 trace_path = run.trace.path
     rows = _rows(trace_path)

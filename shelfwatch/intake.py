@@ -8,10 +8,10 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
+from shelfwatch import clock
 from shelfwatch.config import ConfigError, Settings
 from shelfwatch.ingest import _named_on_the_way, _system_alias, parse_under
 from shelfwatch.library import AlreadyFiled, LibraryWriter
@@ -312,7 +312,7 @@ def _review_export(text: str) -> Report:
         for row in records
         if isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"]
     )
-    year_now = datetime.now(UTC).year
+    year_now = clock.utc().year
     flags = [] if valid_json else ["invalid_or_truncated_export"]
     capped = valid_json and total > len(records)
     if capped:

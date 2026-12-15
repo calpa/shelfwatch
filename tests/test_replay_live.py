@@ -82,11 +82,13 @@ def test_a_recorded_live_run_replays_to_the_same_decisions(record_path, tmp_path
 
     said = asyncio.run(replay_document(session, settings, profile, TRAPS / record["input"]))
 
-    # Every candidate's states, every file by name, the end of the run: the same. The one
-    # line says what an older recording does not hold: the owner's extra request body,
-    # hashed into each triage record's name. A run recorded with `RECORD_SESSION=1` holds
-    # it, and replays those files whole.
-    assert said == [SET_ASIDE]
+    # Every candidate's states, every file with its digest, the end of the run: the same.
+    # Three of the twenty wrote a triage record or an entry that cites one, whose name
+    # holds a hash of the owner's extra request body, which those records did not keep;
+    # for them one line says so and those files are compared by name. The other seventeen
+    # compare whole. A run recorded with `RECORD_SESSION=1` holds the settings, and replays
+    # those files whole too.
+    assert said == ([SET_ASIDE] if record_path.stem[:2] in {"04", "07", "18"} else [])
 
 
 def test_a_decision_edited_in_a_live_trace_no_longer_matches_the_replay(tmp_path, monkeypatch):
@@ -96,7 +98,7 @@ def test_a_decision_edited_in_a_live_trace_no_longer_matches_the_replay(tmp_path
     settings, profile = replay_settings(tmp_path, session)
     assert asyncio.run(replay_document(session, settings, profile, TRAPS / record["input"])) == [
         SET_ASIDE
-    ]
+    ]  # this one wrote a triage record
     edited = [dict(row) for row in trace]
     at = next(
         i

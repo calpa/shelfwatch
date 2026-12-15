@@ -154,6 +154,15 @@ request body, which those records did not keep, so those files, and the entries 
 them, are compared by name there; a session recorded with `RECORD_SESSION=1` holds the
 settings and replays whole.
 
+A replay is given the settings of a mock run and writes into whatever library and trace
+folder those settings name, so give it empty ones. It never records a session of its own,
+whatever the environment says, so it cannot write into the recording it replays. It runs
+under the limits the run started with, which the session holds, so a run that a limit
+stopped replays whole, stopping at the same step. The address of a fetched source is kept
+as the trace shows it, a signed link reduced to its origin and a digest; what the owner
+adds to every request is masked like a secret, for it may be one, and a replay that then
+cannot rebuild the names hashed with it says so.
+
 ## Local documents
 
 - `shelf read /path/to/document` reviews one research document: what its

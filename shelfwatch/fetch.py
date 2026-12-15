@@ -15,7 +15,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
-from shelfwatch import __version__, clock, events
+from shelfwatch import __version__, events
 from shelfwatch.config import download_ref, safe_url
 from shelfwatch.control import Stopped
 from shelfwatch.policy import PolicyDenied, ResolutionError
@@ -204,7 +204,9 @@ def _retry_after(value: str | None) -> float | None:
         return None
     if when.tzinfo is None:
         when = when.replace(tzinfo=dt.UTC)
-    return max(0.0, (when - clock.utc()).total_seconds())
+    # The world's time, not the run's: a server's date says when it will answer, whoever
+    # is asking and whenever the run began.
+    return max(0.0, (when - dt.datetime.now(dt.UTC)).total_seconds())
 
 
 def _classify(error: BaseException) -> tuple[str, str]:
@@ -462,7 +464,7 @@ class Fetcher:
                 chunks.append(chunk)
             body = b"".join(chunks)
             if self._run.session is not None:
-                self._run.session.source(url, response.status_code, declared_type, body)
+                self._run.session.source(url, purpose, response.status_code, declared_type, body)
             return response.status_code, content_type, declared_type, body
         finally:
             await response.aclose()
