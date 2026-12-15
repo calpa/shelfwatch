@@ -9,6 +9,9 @@ time), so `asciinema play docs/demo-run.cast` shows it, and anything that reads 
 lines can check it. `scripts/record_terminal.py` makes it; the run is in mock mode, on
 the recorded sources and fixed rules, so the same capture can be made again anywhere.
 `tests/test_capture.py` reads the committed file and checks what it shows.
+It was made again on 2026-12-15, after #35, and shows the one findings note a run on the
+recorded sources leaves, on the first pages of one paper; the narrated video below was
+recorded before that change and shows none.
 
 ## The narrated video: `docs/demo.mp4`
 
