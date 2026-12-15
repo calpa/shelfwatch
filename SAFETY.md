@@ -108,7 +108,9 @@ written to the ledger. The estimate is not a ceiling the provider is held to:
 it may count more input tokens than the estimate saw. After the call the
 ledger keeps what the provider counted, and keeps the whole of the
 reservation when the provider counted nothing: an error, a cut-off answer or
-an empty answer never gives spending headroom back. `llm.call` carries the
+an empty answer never gives spending headroom back. A call whose connection
+could not be made never left the machine: nothing was sent, nothing is owed, and
+no call is counted. `llm.call` carries the
 reservation, `llm.result` and `llm.failed` the amount charged, which is the
 number the ledger has. `llm.result` also carries the digest and the length of the
 answer, never its text, and `llm.decision` records what was decided about each

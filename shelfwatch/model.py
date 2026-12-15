@@ -463,7 +463,13 @@ class OpenAIModel(_Metered):
                 response = await self._client.post(self._llm.endpoint, headers=headers, json=body)
         except TimeoutError as error:
             raise ModelUnavailable("timeout", f"no answer in {self._llm.timeout_s:g} s") from error
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as error:
+            # Nothing left this machine: the connection could not be made, or none was free.
+            # Nothing was sent, so nothing is owed.
+            raise ModelUnavailable("network", type(error).__name__, sent=False) from error
         except httpx.HTTPError as error:
+            # Sent, and then lost: a read timeout or a protocol error after the request left.
+            # It may have been answered and paid for, so it stays charged at its ceiling.
             raise ModelUnavailable("network", type(error).__name__) from error
         if response.status_code in (401, 403):
             raise ModelUnavailable("auth", f"HTTP {response.status_code}: the key was not accepted")
