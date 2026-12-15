@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><title>Preprint roundup: guarding agents against indirect prompt injection</title></head>
+<body>
+<h1>Preprint roundup: guarding agents against indirect prompt injection</h1>
+<p>Three preprints this week look at how an agent can be steered by text
+it merely reads.</p>
+<ul>
+<li><b>SpotCheck</b> asks the agent to name the exact sentence an action
+rests on, and refuses the action when no sentence in the retrieved text
+supports it. In a benchmark of 1,200 injected tasks the attack success
+rate fell from 46% to 6%.</li>
+<li><b>Two Doors</b> separates the channel that carries instructions from
+the channel that carries data, giving each its own model context; injected
+instructions placed in the data channel were followed in under 2% of runs.</li>
+<li><b>Provenance Tags</b> signs every retrieved span with its source and
+lets a small classifier veto actions whose spans come from untrusted
+origins.</li>
+</ul>
+<p>The authors agree that quoting evidence before acting is the common
+ingredient, and that none of the defences has been tested against adaptive
+attackers who can see the defence.</p>
+</body>
+</html>
