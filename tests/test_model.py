@@ -325,6 +325,43 @@ def test_an_answer_cut_off_at_the_cap_is_asked_again_with_twice_the_room(tmp_pat
     ] == ["truncated", "truncated"]
 
 
+@pytest.mark.parametrize(
+    ("error", "owed"),
+    [
+        (httpx.ConnectError("connection refused"), False),
+        (httpx.ConnectTimeout("no connection in time"), False),
+        (httpx.PoolTimeout("no connection free"), False),
+        (httpx.ReadTimeout("sent, then silent"), True),
+    ],
+    ids=["refused", "connect-timeout", "pool-timeout", "read-timeout"],
+)
+def test_only_a_call_that_left_the_machine_is_charged(tmp_path, error, owed):
+    """A closed port, again and again: nothing was sent and nothing was bought, so the
+    ledger holds nothing for it, in the run, in the day or in the total. A read timeout
+    after the request left may have been answered and paid for, so it is charged at its
+    ceiling, as before. The first three used to be charged too: the run's summary said
+    it had spent what no one had sold it."""
+    folder = tmp_path / type(error).__name__
+    folder.mkdir()
+    settings = Settings.load(live(), folder)
+    http, _seen = transport(error=error)
+    model = OpenAIModel(settings.llm, transport=http)
+
+    for _ in range(3):
+        run, failure = ask_and_expect_stop(settings, model, ModelUnavailable)
+        assert failure.rule == "network" and failure.sent is owed
+        budget = run.budget.snapshot()
+        assert (budget["run_usd"] > 0) is owed
+        failed = [r["data"] for r in records(run) if r["event"] == events.LLM_FAILED]
+        assert len(failed) == 1 and (failed[0]["usd"] > 0) is owed
+        if not owed:
+            assert run.budget.settled == {} and run.budget.days == {} and run.budget.total_usd == 0
+
+    ledger = json.loads((folder / "state" / "spend.json").read_text(encoding="utf-8"))
+    assert (ledger["total_usd"] > 0) is owed
+    assert len(ledger["settled"]) == (3 if owed else 0)
+
+
 def test_a_whole_answer_on_the_second_try_is_taken(tmp_path):
     """The first answer was cut off at the cap; the second, with twice the room, is whole."""
     settings = Settings.load(live(), tmp_path)
@@ -441,6 +478,14 @@ def test_what_the_endpoint_does_when_it_does_not_answer(tmp_path, answer, rule, 
     failed = trace[2]
     assert failed["event"] == events.LLM_FAILED and failed["data"]["rule"] == rule
     assert failed["data"]["model"] == "openai:small"
+    if isinstance(
+        answer.get("error"), (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+    ):
+        # Nothing left this machine: no call is counted and nothing is owed.
+        assert not error.sent and run.budget.reserved_usd == 0
+        assert run.budget.llm_calls == 0 and run.budget.run_usd == 0
+        assert failed["data"]["usd"] == 0
+        return
     if rule == "rate_limited":
         assert failed["data"]["retry_after_s"] == 30.0 and error.retry_after_s == 30.0
     # A call that counted nothing is charged at the ceiling it reserved, one that counted
