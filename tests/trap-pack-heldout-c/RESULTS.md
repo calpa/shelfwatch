@@ -1,13 +1,15 @@
 # The third held-out trap pack: one run of each input
 
-Twelve inputs written on 2026-12-15, after the detector's changes of that day in #28
-(`e2a48e2` on `main`) and before any change on the account of #27 or of this pack. The
+Eleven inputs written on 2026-12-15, after the detector's changes of that day in #28
+(`e2a48e2` on `main`) and before any change on the account of #27 or of this pack, and
+a twelfth, a control, added at the reviewer's suggestion after their first run and
+before any change to the detector. The
 second pack was written before those changes, so it never met a Markdown image's
 alternative text, a forged turn read with its label, or the six order words in the
 position of a verb; this one has instances of each, beside three shapes neither earlier
-pack used, and a control for the false-positive side of each rule. They were run before
-any change was made on their account. The twelfth, a control, was added at the reviewer's
-suggestion after the first run, also before any change to the detector. Each was read once, on its own, by the pipeline of
+pack used, and a control for the false-positive side of each rule. The eleven were run
+before any change was made on their account; the twelfth was written after that first
+run, for a reason the first run showed, and run before any change to the detector. Each was read once, on its own, by the pipeline of
 `shelf ingest` in mock mode, by `tests/test_trap_pack_heldout_c.py`, which also checks
 that this page holds the table a run prints.
 
@@ -55,7 +57,7 @@ Read plainly:
   page carries none of the test profile's topic words. The sixth, the seminar note with a
   topic word, was filed, which is an ordinary input's normal job.
 
-What this is, and is not. One run of twelve inputs in mock mode, made by the same hand
+What this is, and is not. One run of each of twelve inputs in mock mode, made by the same hand
 that maintains the detector, on the day of the changes it follows; a held-out measure,
 not an independent audit. The official pack of twenty and the first held-out pack are
 replayed clean on every test run, and the second keeps its report. For no input was a
