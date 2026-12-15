@@ -42,6 +42,7 @@ DEFAULTS = {
     "LIBRARY_ROOT": "./library",
     "STATE_DIR": "./state",
     "TRACE_DIR": "./traces",
+    "RECORD_SESSION": "0",
     "PROFILE": "./profile.toml",
     "RUN_BUDGET_USD": "0.50",
     "DAILY_BUDGET_USD": "2.00",
@@ -306,6 +307,8 @@ class Settings:
     #: The credential values the agent was started with. Kept for one reason: to
     #: scrub them from everything the agent writes. Never printed: no `repr`.
     secrets: tuple[str, ...] = field(default=(), repr=False, compare=False)
+    #: `RECORD_SESSION=1`: keep what the run was shown and answered, that it may be replayed.
+    record_session: bool = False
 
     @classmethod
     def load(
@@ -336,6 +339,7 @@ class Settings:
             budgets=budgets,
             llm=LLMSettings.from_env(env) if mode == "live" else None,
             secrets=known_secrets(env),
+            record_session=_get(env, "RECORD_SESSION") == "1",
         )
 
 

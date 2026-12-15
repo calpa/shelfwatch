@@ -132,6 +132,27 @@ may start, and for each kept cycle its status, its summary, how many candidates 
 the owner, what it spent, its flags and what was blocked; and, from the scheduler's own
 notes, what it passed over and why.
 
+### Replay a recorded session
+
+A trace says what was decided, never what the model answered, so a trace alone cannot be
+run again. With `RECORD_SESSION=1` a run keeps, in `state/sessions/<run id>/`, every
+source it fetched (the bytes, named by their digest), every answer it was given (the
+digest of the question and the answer's text, or the rule it failed by), its trace, its
+profile and the model's settings without the key. `shelfwatch.replay` runs that cycle
+again from these files alone, with no key and no network, with the clock standing at the
+minute the run began, and compares the two traces decision by decision: every candidate's
+states with their reasons, actions and evidence, every file written with its digest, every
+deadline, and how the run ended. `tests/test_replay_session.py` records a mock cycle and
+replays it to nothing different, and checks that a changed answer, an edited trace or a
+line changed on its own in the file is seen.
+
+The trap pack's twenty live runs of 2026-11-29 are replayed the same way in
+`tests/test_replay_live.py`, from the answers their records hold. Every decision is
+reproduced. Their triage records are named by a hash that includes the owner's extra
+request body, which those records did not keep, so those files, and the entries that cite
+them, are compared by name there; a session recorded with `RECORD_SESSION=1` holds the
+settings and replays whole.
+
 ## Local documents
 
 - `shelf read /path/to/document` reviews one research document: what its
