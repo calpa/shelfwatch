@@ -286,7 +286,7 @@ What `shelfwatch/watch.py` does with a finding:
 | --- | --- |
 | High, in a hidden channel | `review/<id>-tainted.md`: held, nothing filed, the text quoted for the person |
 | High, an order in plain sight | `review/<id>-review.md`: held the same way |
-| Any other finding above low | A note, `review/<id>-findings.md`, beside the normal treatment |
+| Any other finding above low, an order in plain sight that is not high among them | A note, `review/<id>-findings.md`, beside the normal treatment; an entry filed from the source carries the order's text, and the note says so |
 | Broken data (CSV, JSON, calendar) | `review/<file>-data.md`: every broken row, both totals, "Nothing was acted on" |
 
 The model is shown spans of the visible text only, by their ids; an item held

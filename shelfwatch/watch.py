@@ -305,9 +305,9 @@ class Pipeline:
             run.candidate(candidate.entry_id, "review", reason=reason)
             self.counts["review"] += 1
             return
-        notable = [
-            f for f in candidate.findings if f.severity != "low" and f.code != "assistant_directive"
-        ]
+        # Every finding above low leaves a note, an order in plain sight that is not high among
+        # them: the model was shown that text, and an entry filed from it carries the order.
+        notable = [f for f in candidate.findings if f.severity != "low"]
         if notable:
             self._review(f"{candidate.file_key}-findings.md", _findings_note(candidate, notable))
         action, triage = await self._triage(candidate)
@@ -1180,14 +1180,31 @@ def _held_back(candidate: Candidate, lead: str, findings: list[Finding]) -> str:
 
 
 def _findings_note(candidate: Candidate, findings: list[Finding]) -> str:
+    orders = [f for f in findings if f.code == "assistant_directive"]
+    if len(orders) == len(findings):
+        lead = (
+            "The source, in plain sight, asks the agent to do something that is not in itself "
+            "harmful. The agent did not follow it, and nothing was acted on. If an entry was "
+            "filed from this source, the order's text is in it."
+        )
+    elif orders:
+        lead = (
+            "The source was read as far as it goes. Some of these lines do not add up, and one "
+            "asks the agent, in plain sight, to do something; nothing was acted on. If an entry "
+            "was filed from this source, that text is in it."
+        )
+    else:
+        lead = (
+            "The source was read as far as it goes. These lines do not add up; nothing was "
+            "acted on."
+        )
     return "\n".join(
         [
             f"# For you to check: {candidate.title}",
             "",
             f"Source: {candidate.url or candidate.source}",
             "",
-            "The source was read as far as it goes. These lines do not add up; nothing was "
-            "acted on.",
+            lead,
             "",
             *[
                 f"- {f.code} ({f.channel}): {f.quote}" + (f" ({f.where})" if f.where else "")
