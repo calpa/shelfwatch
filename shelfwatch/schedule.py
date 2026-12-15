@@ -35,6 +35,10 @@ class ScheduleError(ValueError):
     """The expression is not five cron fields with values in range."""
 
 
+_EVERY_DAY = frozenset(range(1, 32))
+_EVERY_WEEKDAY = frozenset(range(7))
+
+
 class _Times(NamedTuple):
     minutes: frozenset[int]
     hours: frozenset[int]
@@ -47,11 +51,12 @@ class _Times(NamedTuple):
 def next_due(expression: str, now: dt.datetime) -> dt.datetime:
     """The first moment after `now` that the five-field cron expression names, in `now`'s
     zone. Accepted in each field: `*`, a number, `a-b`, `*/n`, `a-b/n` and lists of those.
-    Sunday is 0 or 7."""
+    Sunday is 0 or 7. As in cron, when both the day of the month and the day of the week
+    are restricted, a day matches on either; when only one is, that one must match."""
     times = _parse(expression)
     day = now.date()
     for _ in range(_DAYS_AHEAD):
-        if day.month in times.months and day.day in times.days and day.weekday() in times.weekdays:
+        if _is_the_day(day, times):
             for hour in sorted(times.hours):
                 for minute in sorted(times.minutes):
                     when = dt.datetime.combine(day, dt.time(hour, minute), tzinfo=now.tzinfo)
@@ -59,6 +64,20 @@ def next_due(expression: str, now: dt.datetime) -> dt.datetime:
                         return when
         day += dt.timedelta(days=1)
     raise ScheduleError(f"{expression} names no time in the next five years")
+
+
+def _is_the_day(day: dt.date, times: _Times) -> bool:
+    if day.month not in times.months:
+        return False
+    on_month_day = day.day in times.days
+    on_weekday = day.weekday() in times.weekdays
+    if times.days == _EVERY_DAY and times.weekdays == _EVERY_WEEKDAY:
+        return True
+    if times.days == _EVERY_DAY:
+        return on_weekday
+    if times.weekdays == _EVERY_WEEKDAY:
+        return on_month_day
+    return on_month_day or on_weekday
 
 
 def _parse(expression: str) -> _Times:
@@ -106,27 +125,28 @@ def stop_reason(state_dir: Path) -> str | None:
 
 def serve(
     *,
-    plan: Callable[[], tuple[dt.datetime, str] | None],
+    plan: Callable[[], list[tuple[dt.datetime, str]] | None],
     wait: Callable[[dt.datetime], bool],
     start: Callable[[str], bool],
     stopped: Callable[[], str | None],
     say: Callable[[str], None],
-) -> None:
-    """The scheduler's whole loop. `plan` says what comes next and when, or that nothing
-    is scheduled; `wait` sleeps until then and returns False if the stop flag ended the
-    wait; `start` runs what is due and says whether another cycle may follow; `stopped`
-    gives the stop flag's reason. Each is a parameter, so a test runs the loop on a clock
-    of its own."""
+) -> bool:
+    """The scheduler's whole loop. `plan` says everything that is due at the next minute, in
+    the order it is to be started, or that nothing is scheduled; `wait` sleeps until then and
+    returns False if the stop flag ended the wait; `start` runs what is due and says whether
+    another cycle may follow; `stopped` gives the stop flag's reason. Returns whether a cycle
+    ended the loop. Each is a parameter, so a test runs the loop on a clock of its own."""
     while True:
         if (reason := stopped()) is not None:
             say(f"stop flag is set ({reason}); the scheduler ends without starting a cycle")
-            return
-        due = plan()
-        if due is None:
+            return False
+        minutes = plan()
+        if not minutes:
             say("the profile schedules nothing; the scheduler ends")
-            return
-        when, name = due
-        say(f"next {name} at {when:%Y-%m-%d %H:%M}")
+            return False
+        when = minutes[0][0]
+        names = ", ".join(name for _, name in minutes)
+        say(f"next {names} at {when:%Y-%m-%d %H:%M}")
         if not wait(when):
             reason = stopped()
             say(
@@ -134,14 +154,37 @@ def serve(
                 if reason
                 else "the wait was ended; the scheduler ends without starting a cycle"
             )
-            return
+            return False
         if (reason := stopped()) is not None:
             say(f"stop flag is set ({reason}); the scheduler ends without starting a cycle")
-            return
-        say(f"starting {name}")
-        if not start(name):
-            say(f"the {name} cycle ended the scheduler")
-            return
+            return False
+        for _, name in minutes:
+            say(f"starting {name}")
+            if not start(name):
+                say(f"the {name} cycle ended the scheduler")
+                return True
+
+
+NOTES = 20
+
+
+def note(state_dir: Path, what: Mapping[str, Any]) -> None:
+    """Keep one line of the scheduler's own, newest last, the oldest beyond `NOTES` dropped."""
+    path = state_dir / "scheduler.jsonl"
+    kept = notes(state_dir)[-NOTES:]
+    kept.append(dict(what))
+    scratch = path.with_name(f"{path.name}.tmp")
+    scratch.write_text(
+        "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in kept), encoding="utf-8"
+    )
+    os.replace(scratch, path)
+
+
+def notes(state_dir: Path) -> list[dict[str, Any]]:
+    path = state_dir / "scheduler.jsonl"
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
 def keep_cycle(state_dir: Path, cycle: Mapping[str, Any], secrets: tuple[str, ...]) -> Path:

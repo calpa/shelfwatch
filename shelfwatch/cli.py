@@ -596,9 +596,10 @@ def _scheduler(
     now: Callable[[], dt.datetime] | None = None,
     sleep: Callable[[float], None] | None = None,
 ) -> int:
-    """Wait for the profile's next time and start the cycle it names, again and again, until
-    the stop flag is set, a cycle ends stopped, or nothing is scheduled. `now` and `sleep`
-    are the clock and the pause; a test passes its own."""
+    """Wait for the profile's next time and start everything due at it, again and again,
+    until the stop flag is set, a cycle ends stopped, or nothing is scheduled. A cycle
+    stopped by a limit ends it with 130. `now` and `sleep` are the clock and the pause; a
+    test passes its own."""
     now = now or (lambda: dt.datetime.now().astimezone())  # the zone the owner reads
     sleep = sleep or time.sleep
     env = dict(os.environ if environ is None else environ)
@@ -639,10 +640,37 @@ def _scheduler(
     def stopped() -> str | None:
         return schedule.stop_reason(settings.state_dir)
 
-    def plan() -> tuple[dt.datetime, str] | None:
+    planned: dict[str, dt.datetime] = {}
+    started: list[tuple[str, dt.datetime]] = []
+    last_finished: list[dt.datetime] = []
+
+    def plan() -> list[tuple[dt.datetime, str]] | None:
+        """Everything due at the earliest next minute, in the table's order; and, first, what
+        was passed over since the last planning: a time that came while a cycle ran. Not
+        catching up is the rule; saying so here, and keeping it for `shelf status`, is owed
+        to the owner."""
         at = now()
-        dues = [(schedule.next_due(e, at), name) for name, e in profile.schedule]
-        return min(dues) if dues else None
+        until = last_finished[-1] if last_finished else at
+        for name, due in list(planned.items()):
+            if due < at and (name, due) not in started:
+                because = f"the last cycle ran until {until:%H:%M}"
+                say(f"{name} due at {due:%Y-%m-%d %H:%M} was passed over: {because}")
+                schedule.note(
+                    settings.state_dir,
+                    {
+                        "at": at.isoformat(timespec="seconds"),
+                        "passed_over": name,
+                        "due": due.isoformat(timespec="seconds"),
+                        "because": because,
+                    },
+                )
+        planned.clear()
+        for name, expression in profile.schedule:
+            planned[name] = schedule.next_due(expression, at)
+        if not planned:
+            return None
+        when = min(planned.values())
+        return [(when, name) for name, due in planned.items() if due == when]
 
     def wait(when: dt.datetime) -> bool:
         """Asleep until `when`, awake every second for the stop flag."""
@@ -657,14 +685,19 @@ def _scheduler(
         cycle = argparse.Namespace(
             **{**vars(args), "command": name, "week": None, "trigger": "schedule"}
         )
-        return _drive(cycle, env, work) != STOPPED
+        started.append((name, planned[name]))
+        again = _drive(cycle, env, work) != STOPPED
+        last_finished.append(now())
+        return again
 
-    schedule.serve(plan=plan, wait=wait, start=start, stopped=stopped, say=say)
-    return 0
+    ended = schedule.serve(plan=plan, wait=wait, start=start, stopped=stopped, say=say)
+    # 130, as a cycle a limit stopped: a supervisor that reads the exit code sees the ending.
+    return STOPPED if ended else 0
 
 
 def _kept_status(args: argparse.Namespace, environ: Mapping[str, str] | None) -> int:
-    """What the last cycles did and why, from the kept monitor snapshots and the stop flag."""
+    """What the last cycles did and why, from the kept monitor snapshots, the stop flag and
+    the scheduler's own notes."""
     settings = _load(environ)
     if settings is None:
         return 2
@@ -684,6 +717,12 @@ def _kept_status(args: argparse.Namespace, environ: Mapping[str, str] | None) ->
     for cycle in shown:
         for line in schedule.cycle_lines(cycle):
             write(line)
+    for kept_note in reversed(schedule.notes(settings.state_dir)[-max(1, args.cycles) :]):
+        due = dt.datetime.fromisoformat(str(kept_note["due"]))
+        write(
+            f"passed over {kept_note['passed_over']} due at {due:%Y-%m-%d %H:%M}: "
+            f"{kept_note['because']}"
+        )
     return 0
 
 

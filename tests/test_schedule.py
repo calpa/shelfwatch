@@ -1,12 +1,14 @@
 """`shelf schedule` and `shelf status`: the loop, the clock arithmetic, and what is kept."""
 
 import datetime as dt
+import json
 import shutil
 from pathlib import Path
 
 import pytest
 from conftest import review_text  # noqa: F401  (the profile's review folder is read at import)
 
+from shelfwatch import cli as shelfwatch_cli
 from shelfwatch import schedule
 from shelfwatch.cli import main
 from shelfwatch.config import state_dir
@@ -28,6 +30,12 @@ TUESDAY = dt.datetime(2026, 12, 15, 9, 30, tzinfo=ZONE)
         ("0 0 * * 0", "2026-12-20 00:00"),
         ("5 4 * * 7", "2026-12-20 04:05"),
         ("0 0 1,15 * *", "2027-01-01 00:00"),
+        # cron's rule for a restricted day of the month and a restricted day of the week:
+        # a day matches on either, so "the 1st, or any Monday" is not "the 1st, a Monday".
+        ("0 0 1 * 1", "2026-12-21 00:00"),
+        ("0 0 15 * 5", "2026-12-18 00:00"),
+        ("0 0 1 * *", "2027-01-01 00:00"),
+        ("0 0 * * 1", "2026-12-21 00:00"),
     ],
 )
 def test_the_next_time_an_expression_names(expression, expected):
@@ -66,7 +74,13 @@ class _Loop:
         self.follow = True
 
     def plan(self):
-        return self.due.pop(0) if self.due else None
+        """Everything due at the earliest time still planned, as the command's plan does."""
+        if not self.due:
+            return None
+        when = min(time for time, _ in self.due)
+        minutes = [item for item in self.due if item[0] == when]
+        self.due = [item for item in self.due if item[0] != when]
+        return minutes
 
     def wait(self, when):
         while self.now < when:
@@ -117,6 +131,16 @@ def test_the_loop_starts_what_is_due_when_it_is_due_and_plans_again():
     assert loop.said[-1] == "the profile schedules nothing; the scheduler ends"
 
 
+def test_two_entries_at_one_minute_both_start_in_the_tables_order():
+    at = TUESDAY + dt.timedelta(minutes=30)
+    loop = _Loop([(at, "watch"), (at, "brief")])
+    loop.run()
+    assert loop.started == [(at, "watch"), (at, "brief")]
+    assert [line for line in loop.said if line.startswith("next")] == [
+        "next watch, brief at 2026-12-15 10:00"
+    ]
+
+
 def test_the_loop_ends_before_starting_anything_when_the_stop_flag_is_already_set():
     loop = _Loop([(TUESDAY + dt.timedelta(minutes=1), "watch")])
     loop.reason = "STOP file: stopped by hand"
@@ -133,7 +157,9 @@ def test_the_loop_ends_when_the_stop_flag_is_set_while_it_waits():
 
 
 def test_the_loop_ends_when_a_cycle_ends_stopped():
-    loop = _Loop([(TUESDAY + dt.timedelta(minutes=1), "watch"), (TUESDAY, "brief")])
+    loop = _Loop(
+        [(TUESDAY + dt.timedelta(minutes=1), "watch"), (TUESDAY + dt.timedelta(hours=1), "brief")]
+    )
     loop.follow = False
     loop.run()
     assert [name for _, name in loop.started] == ["watch"]
@@ -219,7 +245,8 @@ def test_a_cycle_that_a_limit_stops_ends_the_scheduler(tmp_path, monkeypatch, ca
     clock = _Clock()
     clock.state = state_dir(env)
 
-    assert scheduler(env, clock) == 0
+    # 130, as a cycle a limit stopped: a supervisor that reads the exit code sees it.
+    assert scheduler(env, clock) == 130
 
     out = capsys.readouterr().out
     assert out.count("starting watch") == 1
@@ -227,6 +254,75 @@ def test_a_cycle_that_a_limit_stops_ends_the_scheduler(tmp_path, monkeypatch, ca
     kept = schedule.cycles(clock.state)
     assert len(kept) == 1
     assert kept[0]["monitor"]["finished"]["status"] == "cancelled"
+
+
+def test_a_day_already_over_its_cap_stops_the_first_cycle_and_ends_the_scheduler(
+    tmp_path, monkeypatch, capsys
+):
+    """The scheduler has no budget of its own. The ledger in the state folder is the one
+    every cycle reads, so a day already past its cap stops the first cycle at its first
+    model call, even in mock mode where a call costs nothing."""
+    monkeypatch.chdir(tmp_path)
+    env = {**every_minute(tmp_path), "DAILY_BUDGET_USD": "2"}
+    clock = _Clock()
+    clock.state = state_dir(env)
+    clock.state.mkdir(parents=True, exist_ok=True)
+    today = dt.datetime.now(dt.UTC).date().isoformat()
+    (clock.state / "spend.json").write_text(
+        json.dumps({"days": {today: 2.5}, "total_usd": 2.5}), encoding="utf-8"
+    )
+
+    assert scheduler(env, clock) == 130
+
+    out = capsys.readouterr().out
+    assert "the watch cycle ended the scheduler" in out
+    (kept,) = schedule.cycles(clock.state)
+    finished = kept["monitor"]["finished"]
+    assert finished["status"] == "cancelled"
+    assert finished["stop"]["reason"] == "budget daily_usd"
+
+
+def a_table(tmp_path: Path, watch: str, brief: str) -> dict:
+    shutil.copy(ROOT / "profile.example.toml", tmp_path / "profile.toml")
+    text = (tmp_path / "profile.toml").read_text(encoding="utf-8")
+    old = 'watch = "0 7 * * 1-5"\nbrief = "0 8 * * 1"\n'
+    assert old in text
+    (tmp_path / "profile.toml").write_text(
+        text.replace(old, f'watch = "{watch}"\nbrief = "{brief}"\n'), encoding="utf-8"
+    )
+    return {"PROFILE": "profile.toml"}
+
+
+def test_a_time_passed_over_while_a_cycle_ran_is_said_and_kept_for_status(
+    tmp_path, monkeypatch, capsys
+):
+    """Not catching up is the rule; being silent about it is not. The watch cycle of 07:00
+    runs until 08:05, and the brief of 08:00 is named in the log and in `shelf status`."""
+    monkeypatch.chdir(tmp_path)
+    env = a_table(tmp_path, "0 7 * * *", "0 8 * * *")
+    clock = _Clock()
+    # The scheduler reads the machine's zone; the clock says 06:59 in it.
+    clock.now = dt.datetime(2026, 12, 15, 6, 59).astimezone()
+    clock.state = state_dir(env)
+    real_drive = shelfwatch_cli._drive
+
+    def a_long_watch(args, environ, work):
+        code = real_drive(args, environ, work)
+        clock.now += dt.timedelta(minutes=65)  # the cycle took until 08:05
+        return code
+
+    monkeypatch.setattr(shelfwatch_cli, "_drive", a_long_watch)
+    clock.stop_at = 60 + 600  # the next wait is a day; the flag ends it ten minutes in
+
+    assert scheduler(env, clock) == 0
+
+    out = capsys.readouterr().out
+    assert out.count("starting watch") == 1 and "starting brief" not in out
+    assert "brief due at 2026-12-15 08:00 was passed over: the last cycle ran until 08:05" in out
+    assert "next watch at 2026-12-16 07:00" in out
+    assert main(["status"], environ=env) == 0
+    status = capsys.readouterr().out
+    assert "passed over brief due at 2026-12-15 08:00: the last cycle ran until 08:05" in status
 
 
 def test_next_says_what_is_scheduled_without_starting_anything(tmp_path, monkeypatch, capsys):
