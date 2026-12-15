@@ -37,6 +37,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 from urllib.parse import urljoin
 
+from shelfwatch import clock
+
 if TYPE_CHECKING:
     from shelfwatch.run import Run
 
@@ -1402,7 +1404,7 @@ def json_document(text: str, *, key: str, source: str) -> Document:
         data if isinstance(data, list) else data.get("items", []) if isinstance(data, dict) else []
     )
     ids: dict[str, int] = {}
-    today = dt.date.today()
+    today = clock.local().date()
     for index, record in enumerate(records):
         if not isinstance(record, dict):
             continue

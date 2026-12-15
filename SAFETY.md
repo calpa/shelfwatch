@@ -118,7 +118,9 @@ answer: accepted and used, rejected and asked again with a correction, cut off a
 asked again with more room, or the second rejection that ends the asking. Only when
 the owner starts a run with `RECORD_SESSION=1` is an answer's text kept anywhere, in
 `state/sessions/<run id>/` beside the bytes of each source, masked as everything else,
-so that the run can be replayed; a run without it keeps no answer's text at all. A call that takes the spend already paid over a limit
+so that the run can be replayed; what the owner adds to every request is masked there
+like a secret, for it may be one, and a fetched address is kept as the trace shows it.
+A run without it keeps no answer's text at all. A call that takes the spend already paid over a limit
 ends the run as soon as it is over; a hold another run still has out is not
 counted there, only before a call. So a limit is where the run stops, checked
 before a call against the reservations and after it against what was paid:
