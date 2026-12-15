@@ -219,6 +219,8 @@ class Fetcher:
         self._client: httpx.AsyncClient | None = None
         #: Why no HTTPS request can be made in this run: the owner's CA bundle could not be read.
         self._tls_error: str | None = None
+        #: The URL as the trace names it of the hop a request is on; a cancellation says it.
+        self._at: str | None = None
 
     @property
     def client(self) -> httpx.AsyncClient:
@@ -302,6 +304,14 @@ class Fetcher:
                 reason = _transient(error)
                 if reason is None or attempt >= RETRY_ATTEMPTS:
                     raise self._fail(call_id, rule, detail) from error
+                try:
+                    await run.control.call(asyncio.sleep(wait))
+                except Stopped:
+                    self._cancelled(call_id, url, purpose)
+                    raise
+                # The unit is reserved before the retry is on record, so a retry the budget
+                # refuses is never announced.
+                run.reserve_fetch()
                 run.trace.append(
                     "tool",
                     events.FETCH_RETRY,
@@ -312,13 +322,7 @@ class Fetcher:
                     wait=round(wait, 3),
                     reason=reason,
                 )
-                try:
-                    await run.control.call(asyncio.sleep(wait))
-                except Stopped:
-                    self._cancelled(call_id, url, purpose)
-                    raise
                 wait = min(wait * 2, RETRY_CAP_SECONDS)
-                run.reserve_fetch()
                 continue
             break
         run.budget.fetch_bytes(len(body))
@@ -349,6 +353,7 @@ class Fetcher:
         current = url
         hops = 0
         while True:
+            self._at = _shown(current, purpose)
             try:
                 addresses = await run.guard_url(current, _shown(current, purpose))
                 self._check_tls(current)
@@ -454,7 +459,7 @@ class Fetcher:
             events.TOOL_CANCELLED,
             tool="fetch.get",
             call_id=call_id,
-            target=_shown(url, purpose),
+            target=self._at or _shown(url, purpose),
         )
 
     def _fail(self, call_id: str, rule: str, detail: str) -> FetchError:

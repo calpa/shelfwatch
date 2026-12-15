@@ -90,7 +90,8 @@ every failure as `tool.failed` with the rule's name. A dropped connection, a
 timeout or a 429/5xx answer is asked again, at most twice more, each attempt after a
 longer wait and paid for like a first one, and each retry is traced as `fetch.retry`
 under the same call; a refused certificate, a refused host, a wrong type or a 4xx
-is the answer and is not retried. Tests: `tests/test_policy.py`,
+is the answer and is not retried. A 429's Retry-After is not read: the back-off is the
+fixed one above, so a source cannot keep a run waiting as long as it likes. Tests: `tests/test_policy.py`,
 `tests/test_fetch.py`, `tests/test_tls_trust.py` (a real handshake against a
 certificate made for the test, trusted through each setting alone).
 

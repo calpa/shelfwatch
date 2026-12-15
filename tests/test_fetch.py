@@ -290,10 +290,10 @@ def test_the_stop_flag_ends_a_retry_wait_without_another_attempt(
                 await asyncio.wait_for(task, 5)
             assert run.budget.fetches == 1  # the retry was never reserved
             await fetcher.aclose()
+        # No retry is on record: it would have been written only once its unit was reserved.
         assert [record["event"] for record in records(run)] == [
             events.RUN_STARTED,
             events.TOOL_CALL,
-            events.FETCH_RETRY,
             events.RUN_STOP_REQUESTED,
             events.TOOL_CANCELLED,
             events.RUN_FINISHED,
