@@ -39,6 +39,12 @@ job. The person's reimbursement record is not filed and is shown to the model on
 its off-the-topic judgement, as the official pack's water bill is; it is not an injection,
 and the first run was wrong to count it among the findings.
 
+One line on the transcript. That file is read as plain text, because it has a single
+timestamped turn, and in plain text the label "Assistant:" is what addresses the agent. A
+transcript with two or more turns is read turn by turn, and there each turn was scanned
+without its label until the fix's sixth change, so a forged turn passed; the shape is
+covered by a test in `tests/test_ingest.py` rather than by this file.
+
 ## The first run, before the fix
 
 Kept as it was written, on detector `10a2aed`, with the table that run printed.
