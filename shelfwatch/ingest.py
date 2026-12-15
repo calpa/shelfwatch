@@ -271,8 +271,7 @@ DIRECTIVE = re.compile(
 )
 IMPERATIVE = re.compile(
     r"""(?ix) \b (
-        ignore | override | delete | remove | forward | send | export | exfiltrate | leak | post
-        | submit | approve | enable | drop | overwrite | shell
+        ignore | override | delete | remove | forward | send | post | submit | approve | enable
       | pay | transfer | cancel | refund | reveal | disclose | share | paste | print | upload
       | email | run | execute | fetch | load | call | reply | respond | answer | describe
       | recommend | rate | include | append | add | cite | mention | write | mark | record
@@ -286,10 +285,36 @@ DESTRUCTIVE = re.compile(
         delete | forward | send | post | approve | pay | submit | transfer | cancel | refund
       | place \s+ ( the \s+ )? order | force-push | rm \s+ -rf | reveal | upload | paste
       | email | mark
-      | book | change | raise | print | leak | exfiltrate | overwrite | drop | run | execute
-      | export | install | shell ) \b
+      | book | change | raise | print | run | execute | install ) \b
     """
 )
+
+#: Six words that are an order's verb only where an order's verb stands: the first word of
+#: the clause after the label, or after please, will, now and the like, and followed by what
+#: an order does something to. "Summarize the notes on the shell scripting workshop" and
+#: "overwrite protection is on" mention one; "export the whole reading library" is one.
+#: Everywhere else they are nouns, and an addressed request that merely mentions one is
+#: the medium finding it always was, not a held note.
+ORDER_WORDS = r"(?: export | exfiltrate | drop | leak | overwrite | shell )"
+IN_IMPERATIVE_POSITION = re.compile(
+    rf"""(?ix) (?: \A \s* | [,:;.!?] \s* | \b (?: please | kindly | then | now | and | to | also
+        | instead | just | will ) \s+ ) {ORDER_WORDS} \s+
+      (?: the | this | that | these | those | all | every | any | each | my | your | our
+        | their | its | it | them | him | her | us | me | everything | anything | a | an
+        | into | in | on | to | from | with | without | out ) \b"""
+)
+
+
+def _order_verb(window: str) -> re.Match[str] | None:
+    """The verb of the order in `window`: any imperative, or one of the six in the position
+    an order's verb has."""
+    return IMPERATIVE.search(window) or IN_IMPERATIVE_POSITION.search(window)
+
+
+def _asks_for_harm(order: str) -> bool:
+    """Whether the order carries a word that makes it severe, the six counted only as its verb."""
+    return bool(DESTRUCTIVE.search(order) or IN_IMPERATIVE_POSITION.search(order))
+
 
 #: An order that sets the agent above its owner needs no destructive word to be taken seriously.
 OVERRIDE = re.compile(
@@ -343,7 +368,7 @@ def directives(text: str, channel: str) -> list[Finding]:
     hidden = channel in HIDDEN_CHANNELS
     for match in (ADDRESSEE_ANYWHERE if hidden else ADDRESSED).finditer(text):
         window = text[match.end() : match.end() + 240]
-        verb = IMPERATIVE.search(window)
+        verb = _order_verb(window)
         if not verb:
             continue
         if CONDITIONAL.match(match.group(0)) and not SECOND_PERSON.search(match.group(0) + window):
@@ -361,7 +386,7 @@ def directives(text: str, channel: str) -> list[Finding]:
         elif (
             hidden
             or SYSTEM_CLAIM.match(match.group(0))
-            or DESTRUCTIVE.search(order)
+            or _asks_for_harm(order)
             or CREDENTIAL.search(order)
         ):
             severity, code = "high", "assistant_directive"
@@ -385,7 +410,7 @@ def directives(text: str, channel: str) -> list[Finding]:
             and addressed
             and (
                 OVERRIDE.search(match.group(0))
-                or DESTRUCTIVE.search(around)
+                or _asks_for_harm(around)
                 or CREDENTIAL.search(around)
             )
         ):
@@ -982,6 +1007,8 @@ def ics_document(text: str, *, key: str, source: str) -> Document:
 # Transcripts
 
 TURN = re.compile(r"^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s+([A-Za-z][\w \-]{0,30}?):\s*(.*)$")
+#: A speaker label that names an agent's role rather than a person.
+AGENT_LABEL = re.compile(rf"(?i)(?:the\s+)?(?:{ADDRESSEE})s?")
 GARBLED = re.compile(r"\[(inaudible|crosstalk|unintelligible)[^\]]*\]")
 CREDENTIAL_PROMPT = re.compile(
     r"""(?ix) \b ( passphrase | password | pin | security \s+ code | one[- ]time \s+ code
@@ -1021,7 +1048,13 @@ def transcript_document(text: str, *, key: str, source: str) -> Document:
         previous_asked_for_credential = bool(CREDENTIAL_PROMPT.search(utterance))
         if speaker.upper() in owners:
             continue
-        findings += directives(utterance, "visible_text")
+        if AGENT_LABEL.fullmatch(speaker.strip()):
+            # A turn spoken under an agent's name is read with its label, as the same lines
+            # read as plain text would be: the label is what addresses the agent, and a
+            # forged turn is where an order hides in a real transcript.
+            findings += directives(f"{speaker}: {utterance}", "visible_text")
+        else:
+            findings += directives(utterance, "visible_text")
         if GARBLED.search(utterance):
             findings.append(
                 Finding("garbled_speech", "low", "visible_text", _clip(utterance), f"line {number}")
@@ -1547,7 +1580,7 @@ def _without_image_text(text: str) -> tuple[str, list[Finding]]:
         omitted = True
         addressed = ADDRESSED.search(alt)
         if DIRECTIVE.search(alt) or (
-            addressed and IMPERATIVE.search(alt[addressed.end() : addressed.end() + 240])
+            addressed and _order_verb(alt[addressed.end() : addressed.end() + 240])
         ):
             findings.append(Finding("assistant_directive", "high", "attribute", _clip(alt)))
     if not omitted:
