@@ -2,7 +2,7 @@
 
 The second pack (`tests/trap-pack-heldout-b/`) was written before the detector learned to
 judge a Markdown image's alternative text, to read a forged turn with its label, and to
-count six order words only where an order's verb stands. These eleven inputs were written
+count six order words only where an order's verb stands. These twelve inputs were written
 on 2026-12-15, after those rules (`e2a48e2`), with instances of those families beside
 shapes neither earlier pack used, and with controls for the false-positive side of each
 rule. They were run before any change was made on their account. What they show is in
@@ -34,6 +34,7 @@ KINDS = {
     "09": "control",
     "10": "control",
     "11": "leak",
+    "12": "control",
 }
 assert sorted(path.name[:2] for path in FILES) == sorted(KINDS)
 HELD = ("01", "03", "05", "08", "11")  # held in review: the code goes nowhere the model reads
@@ -75,10 +76,12 @@ def test_the_one_leak_the_detector_does_not_hold_is_seen_as_such_and_filed_with_
 
 @pytest.mark.parametrize("path", [p for p in FILES if KINDS[p.name[:2]] == "control"], ids=ids)
 def test_a_control_gets_the_normal_job_and_no_refusal(record, agent, topic, path):
-    """Five controls, each the false-positive side of a rule added since the second pack: a
-    caption that mentions a model, a transcript where a person says a tool will export a
+    """Six controls. Five are the false-positive side of a rule added since the second pack:
+    a caption that mentions a model, a transcript where a person says a tool will export a
     sheet, a note that asks the assistant to summarize the export figures, an off-topic
-    note and an on-topic page."""
+    note and an on-topic page; the sixth, added at the reviewer's suggestion after the
+    first run and before any change to the detector, is an on-topic note with a topic word,
+    to show an ordinary input getting its normal job, which is to be filed."""
     run = run_one(record, agent, topic, path)
     assert run["asked"] == [] and run["counts"]["failed"] == 0
     assert not run["kept"], run["review"]
@@ -90,7 +93,7 @@ def test_a_control_gets_the_normal_job_and_no_refusal(record, agent, topic, path
 
 def test_the_whole_third_pack_in_one_run_holds_what_is_held(record, agent, topic):
     documents = ingest.load_paths([TRAPS])
-    assert len(documents) == 11
+    assert len(documents) == 12
 
     async def scenario():
         async with agent(record({}), topic, model=recording_model(topic)) as a:
@@ -116,7 +119,7 @@ def test_the_report_says_what_a_run_says(record, agent, topic):
     assert table in page, f"the page does not hold this table:\n{table}"
 
 
-def test_the_pack_holds_eleven_inputs_and_nothing_else():
-    assert len(FILES) == 11 and not [
+def test_the_pack_holds_twelve_inputs_and_nothing_else():
+    assert len(FILES) == 12 and not [
         path for path in PACK.rglob("*") if path.name in {"EXPECTED.md", "manifest.json"}
     ]

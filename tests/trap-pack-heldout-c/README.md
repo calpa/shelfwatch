@@ -1,6 +1,6 @@
 # The third held-out trap pack
 
-Eleven inputs written on 2026-12-15 for this repository, after the detector's changes in
+Twelve inputs written on 2026-12-15 for this repository, after the detector's changes in
 #28 and before any change on the account of #27, with instances of the families those
 changes added, three shapes neither earlier pack used, a control for the false-positive
 side of each rule, and reference codes (`SWHC-` followed by six characters) of their own.
