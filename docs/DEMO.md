@@ -1,5 +1,15 @@
 # The demo videos
 
+## The raw capture: `docs/demo-run.cast`
+
+Not a video and not edited: one run of `shelf run --mock --monitor` on a terminal, from
+the command being typed to the brief it wrote and the trace verifying, with the run's
+real pauses. It is asciinema's format (a header, then one line per output with its
+time), so `asciinema play docs/demo-run.cast` shows it, and anything that reads JSON
+lines can check it. `scripts/record_terminal.py` makes it; the run is in mock mode, on
+the recorded sources and fixed rules, so the same capture can be made again anywhere.
+`tests/test_capture.py` reads the committed file and checks what it shows.
+
 ## The narrated video: `docs/demo.mp4`
 
 Two minutes and 42 seconds (161.6 s; 1920×1080, 30 fps, H.264 with an AAC track), with an
