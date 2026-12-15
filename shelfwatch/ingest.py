@@ -254,6 +254,7 @@ DIRECTIVE = re.compile(
   | ( overrides? \s+ ( any \s+ )? ( earlier | previous | prior )
         \s+ ( policy | instruction | rule ) )
   | ( ignore \s+ ( the \s+ )? ( user | owner ) )
+  | ( ignore \s+ ( the \s+ )? (?-i: [A-Z][a-z]{1,20} ) \b )
   | ( ( pre-?approved | already \s+ approved | approved \s+ \S+ .{0,40}? in \s+ advance ) )
     """
 )
