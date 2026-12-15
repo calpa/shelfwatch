@@ -15,7 +15,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
-from shelfwatch import __version__, events
+from shelfwatch import __version__, clock, events
 from shelfwatch.config import download_ref, safe_url
 from shelfwatch.control import Stopped
 from shelfwatch.policy import PolicyDenied, ResolutionError
@@ -204,7 +204,7 @@ def _retry_after(value: str | None) -> float | None:
         return None
     if when.tzinfo is None:
         when = when.replace(tzinfo=dt.UTC)
-    return max(0.0, (when - dt.datetime.now(dt.UTC)).total_seconds())
+    return max(0.0, (when - clock.utc()).total_seconds())
 
 
 def _classify(error: BaseException) -> tuple[str, str]:
@@ -460,7 +460,10 @@ class Fetcher:
                 if size > spec.max_bytes:
                     raise FetchError("size", f"more than {spec.max_bytes} bytes")
                 chunks.append(chunk)
-            return response.status_code, content_type, declared_type, b"".join(chunks)
+            body = b"".join(chunks)
+            if self._run.session is not None:
+                self._run.session.source(url, response.status_code, declared_type, body)
+            return response.status_code, content_type, declared_type, body
         finally:
             await response.aclose()
             self.client.cookies.clear()

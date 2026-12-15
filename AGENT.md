@@ -29,6 +29,9 @@ every tool goes through one object, `Run` (`shelfwatch/run.py`), which owns:
 | `library.py` | the only way into the library: new files, atomically; three derived files and the week's brief may be replaced |
 | `redact.py`, `logs.py` | secrets never reach a trace, a file or a log |
 | `monitor.py` | what the run is doing and why; `--monitor` streams it to the terminal |
+| `clock.py` | the one clock the pipeline reads for dates and stamps; a run's stands at the instant it began, so a replay can stand there too |
+| `session.py` | with `RECORD_SESSION=1`, what a run was shown and answered, kept under the state folder |
+| `replay.py` | runs a recorded session again from its sources and answers and says what differs |
 | `schedule.py` | `shelf schedule`, which starts cycles at the profile's times, and `shelf status`, which reads what each cycle's monitor kept |
 | `config.py` | settings and limits, from the environment and `.env`; nothing a document says reaches it |
 | `profile.py` | `profile.toml`, the one place instructions come from: topic, sources, schedule. The hosts a run may reach come from it |

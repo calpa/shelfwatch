@@ -18,6 +18,7 @@ from urllib.parse import urldefrag, urljoin, urlsplit
 import feedparser
 import httpx
 
+from shelfwatch import clock
 from shelfwatch.config import ConfigError, Settings, safe_url
 from shelfwatch.fetch import Fetched, Fetcher, FetchError
 from shelfwatch.library import AlreadyFiled, LibraryWriter
@@ -321,7 +322,7 @@ async def _file(
             "pdf": pdf_path,
             "pdf_sha256": pdf.sha256,
             "note": note_path,
-            "filed_on": dt.datetime.now(dt.UTC).date().isoformat(),
+            "filed_on": clock.utc().date().isoformat(),
         }
         _new(writer, pdf_path, pdf.body, run.known)
         _new(writer, note_path, notes, run.known, apart_from=_same_note)
@@ -362,7 +363,7 @@ def _pending_index(writer: LibraryWriter, pending: dict[str, dict]) -> None:
         return
     index = {
         "pending": sorted(pending.values(), key=lambda item: str(item.get("id"))),
-        "rebuilt": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "rebuilt": clock.utc().isoformat(timespec="seconds"),
     }
     writer.write_derived("index.json", json.dumps(index, ensure_ascii=False, indent=1) + "\n")
 
@@ -409,7 +410,7 @@ def _review(
 
 
 def _brief(run: Run, writer: LibraryWriter) -> None:
-    today = dt.datetime.now(dt.UTC).date()
+    today = clock.utc().date()
     year, week, _ = today.isocalendar()
     monday = today - dt.timedelta(days=today.weekday())
     records = []

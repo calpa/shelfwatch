@@ -115,7 +115,10 @@ reservation, `llm.result` and `llm.failed` the amount charged, which is the
 number the ledger has. `llm.result` also carries the digest and the length of the
 answer, never its text, and `llm.decision` records what was decided about each
 answer: accepted and used, rejected and asked again with a correction, cut off and
-asked again with more room, or the second rejection that ends the asking. A call that takes the spend already paid over a limit
+asked again with more room, or the second rejection that ends the asking. Only when
+the owner starts a run with `RECORD_SESSION=1` is an answer's text kept anywhere, in
+`state/sessions/<run id>/` beside the bytes of each source, masked as everything else,
+so that the run can be replayed; a run without it keeps no answer's text at all. A call that takes the spend already paid over a limit
 ends the run as soon as it is over; a hold another run still has out is not
 counted there, only before a call. So a limit is where the run stops, checked
 before a call against the reservations and after it against what was paid:

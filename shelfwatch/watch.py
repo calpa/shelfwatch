@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
-from shelfwatch import ingest, stages
+from shelfwatch import clock, ingest, stages
 from shelfwatch.config import LLMSettings, download_ref, safe_url
 from shelfwatch.control import Stopped
 from shelfwatch.fetch import Fetcher, FetchError
@@ -93,7 +93,7 @@ class Brief:
 
 
 def _now() -> dt.datetime:
-    return dt.datetime.now().astimezone()
+    return clock.local()
 
 
 class Pipeline:
@@ -1079,7 +1079,7 @@ def _deadline_key(record: dict[str, str]) -> tuple[str, str, str]:
 def _ics(deadlines: list[dict[str, str]]) -> str:
     # A record without a readable date has no place in a calendar; the deadlines stage flagged it.
     deadlines = [d for d in deadlines if _iso_date(d.get("date", ""))]
-    stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+    stamp = clock.utc().strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Shelfwatch//Deadlines//EN"]
     for deadline in sorted(deadlines, key=lambda d: d["date"]):
         lines += [
