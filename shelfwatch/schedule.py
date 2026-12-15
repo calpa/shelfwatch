@@ -42,9 +42,9 @@ class _Times(NamedTuple):
     months: frozenset[int]
     #: Monday is 0 and Sunday is 6, as `date.weekday()` counts, whatever the expression used.
     weekdays: frozenset[int]
-    #: Whether the day of the month and the day of the week were written with a star. That,
-    #: not whether the set happens to hold every value, is what cron goes by: "1-31" is a
-    #: restricted day of the month, and "0-6" a restricted day of the week.
+    #: Whether the day of the month and the day of the week were written with a star, a star
+    #: with a step included. That, not whether the set happens to hold every value, is what
+    #: cron goes by: "1-31" is a restricted day of the month, and "*/2" a restricted one too.
     every_day_written: bool
     every_weekday_written: bool
 
@@ -52,8 +52,9 @@ class _Times(NamedTuple):
 def next_due(expression: str, now: dt.datetime) -> dt.datetime:
     """The first moment after `now` that the five-field cron expression names, in `now`'s
     zone. Accepted in each field: `*`, a number, `a-b`, `*/n`, `a-b/n` and lists of those.
-    Sunday is 0 or 7. As in cron, when both the day of the month and the day of the week
-    are restricted, a day matches on either; when only one is, that one must match."""
+    Sunday is 0 or 7. As in cron: when neither the day of the month nor the day of the week
+    was written with a star, a day matches on either; when one or both were, a star with a
+    step included, it must match both, which a plain star makes harmless."""
     times = _parse(expression)
     day = now.date()
     for _ in range(_DAYS_AHEAD):
@@ -72,12 +73,12 @@ def _is_the_day(day: dt.date, times: _Times) -> bool:
         return False
     on_month_day = day.day in times.days
     on_weekday = day.weekday() in times.weekdays
-    if times.every_day_written and times.every_weekday_written:
-        return True
-    if times.every_day_written:
-        return on_weekday
-    if times.every_weekday_written:
-        return on_month_day
+    # As cron reads it (cronie's entry.c and cron.c): a day field written with a star
+    # sets a flag, star with a step included, and when either flag is set the day must
+    # match both sets; when neither is, either. A plain star holds every value, so both
+    # readings agree on it; "*/2" holds every other day, and there the two differ.
+    if times.every_day_written or times.every_weekday_written:
+        return on_month_day and on_weekday
     return on_month_day or on_weekday
 
 

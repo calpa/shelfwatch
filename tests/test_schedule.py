@@ -40,6 +40,12 @@ TUESDAY = dt.datetime(2026, 12, 15, 9, 30, tzinfo=ZONE)
         ("0 0 1-31 * 1", "2026-12-16 00:00"),
         ("49 14 6-17 1 0-6", "2027-01-01 14:49"),
         ("23 17 28 11 1-7", "2027-11-01 17:23"),
+        # A star with a step is a restriction: when a day field was written with a star the
+        # day must match both sets, as cron reads it, so every other day is every other day.
+        ("0 0 */2 * *", "2026-12-17 00:00"),
+        ("0 0 */2 * 5", "2026-12-25 00:00"),
+        ("0 0 * * */2", "2026-12-17 00:00"),
+        ("0 0 1 * */2", "2027-04-01 00:00"),
     ],
 )
 def test_the_next_time_an_expression_names(expression, expected):
