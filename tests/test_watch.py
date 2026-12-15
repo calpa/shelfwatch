@@ -1522,3 +1522,45 @@ def test_the_filing_stamp_stays_utc_whatever_the_clocks_timezone(record, agent, 
         "shelfwatch.watch._now", lambda: dt.datetime(2026, 12, 15, 8, 30, tzinfo=east)
     )
     asyncio.run(scenario())
+
+
+def test_a_malformed_deadline_record_is_flagged_and_the_cycle_goes_on(record, agent, topic):
+    """One hand-edited record under deadlines/ is flagged and skipped; the cycle still ends."""
+
+    async def scenario():
+        async with agent(record(answers()), topic) as a:
+            await a.pipeline.watch()
+            (a.library / "deadlines/hand-edited.yaml").write_text("name: broken\n")
+        async with agent(record(answers()), topic) as a:
+            counts = await a.pipeline.watch()
+        assert counts["filed"] == 0
+        assert [f["code"] for f in flags(a.run) if f["code"] == "record_unreadable"] == [
+            "record_unreadable"
+        ]
+
+    asyncio.run(scenario())
+
+
+def test_a_changed_date_is_compared_with_the_latest_one_on_record(record, agent, topic):
+    """Two dates on file for one event: the conflict note quotes the later one."""
+
+    async def scenario():
+        async with agent(record(answers()), topic) as a:
+            await a.pipeline.watch()
+            stored = next(
+                path
+                for path in (a.library / "deadlines").glob("*.yaml")
+                if "Paper submission deadline" in path.read_text()
+            )
+            (a.library / "deadlines/0000-later.yaml").write_text(
+                stored.read_text().replace("2026-12-11", "2026-12-18")
+            )
+        changed = cfp(
+            "Paper submission deadline: 20 December 2026", "Author notification: 1 February 2027"
+        )
+        async with agent(record(answers(dates=changed)), topic) as a:
+            await a.pipeline.watch()
+        notes = review_text(a.library)
+        assert "2026-12-18" in notes and "2026-12-11" not in notes
+
+    asyncio.run(scenario())

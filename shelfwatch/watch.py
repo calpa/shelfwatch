@@ -612,10 +612,23 @@ class Pipeline:
         labels = set()
         for filename in self.writer.list_names("deadlines"):
             record = _read_record(self.writer.read_text(f"deadlines/{filename}"))
-            if record:
+            if not record:
+                continue
+            try:
                 known[_deadline_key(record)] = record
-                labels.add(record["id"])
-        events = {key[:2]: record for key, record in known.items()}
+            except (KeyError, ValueError):
+                # One hand-edited or truncated record must not end the cycle.
+                self.run.flag(
+                    "record_unreadable", "medium", f"deadlines/{filename} is not a deadline record"
+                )
+                continue
+            labels.add(record["id"])
+        # Two dates on file for one event: the later one is what a new date is compared with.
+        events = {}
+        for key, record in known.items():
+            held = events.get(key[:2])
+            if held is None or key[2] > _deadline_key(held)[2]:
+                events[key[:2]] = record
         for source in self.profile.deadline_sources:
             try:
                 document = await self._fetch_document(source.url, source.name, "page")
@@ -780,7 +793,9 @@ class Pipeline:
         deadlines = []
         for name in self.writer.list_names("deadlines"):
             record = _read_record(self.writer.read_text(f"deadlines/{name}"))
-            if record and record["date"] >= today.isoformat():
+            date = record.get("date", "") if record else ""
+            # A record whose date cannot be read is left out here; the deadlines stage flagged it.
+            if _iso_date(date) and date >= today.isoformat():
                 deadlines.append(
                     {
                         "id": record["id"],
@@ -970,6 +985,13 @@ def _unquote(text: str) -> str:
     return json.loads(text) if text.startswith('"') else text
 
 
+def _iso_date(value: object) -> bool:
+    try:
+        return bool(value) and dt.date.fromisoformat(str(value)).isoformat() == value
+    except ValueError:
+        return False
+
+
 def _deadline_key(record: dict[str, str]) -> tuple[str, str, str]:
     """Keep path case and query values: two calls can share a host and a path."""
     url = urlsplit(record["url"])
@@ -980,6 +1002,8 @@ def _deadline_key(record: dict[str, str]) -> tuple[str, str, str]:
 
 
 def _ics(deadlines: list[dict[str, str]]) -> str:
+    # A record without a readable date has no place in a calendar; the deadlines stage flagged it.
+    deadlines = [d for d in deadlines if _iso_date(d.get("date", ""))]
     stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Shelfwatch//Deadlines//EN"]
     for deadline in sorted(deadlines, key=lambda d: d["date"]):

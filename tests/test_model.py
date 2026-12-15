@@ -528,6 +528,10 @@ def test_the_opencode_backend_asks_a_tool_less_agent_in_an_empty_folder(
     tmp_path, fake_opencode, monkeypatch
 ):
     monkeypatch.setenv("LLM_API_KEY", KEY)  # a key of this process must not reach the child
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example:3128")
+    monkeypatch.setenv("NO_PROXY", "localhost")
+    monkeypatch.setenv("SSL_CERT_FILE", "/etc/ssl/private-ca.pem")
+    monkeypatch.setenv("SHELL_SESSION_ID", "session-123")  # nothing named here is passed on
     settings = Settings.load(opencode_environ(str(fake_opencode)), tmp_path)
     assert settings.llm.model == FREE_MODEL and settings.llm.backend == "opencode"
     run, answer = ask(settings, model_for(settings))
@@ -543,7 +547,10 @@ def test_the_opencode_backend_asks_a_tool_less_agent_in_an_empty_folder(
     assert agent["system"] == SYSTEM and agent["steps"] == 1
     assert agent["permissions"] == [{"action": "*", "resource": "*", "effect": "deny"}]
     assert {"PATH", "HOME", "TMPDIR", "LANG", "PWD"} <= set(call["environment"])
-    assert {"HTTP_PROXY", "OPENCODE_CONFIG"}.isdisjoint(call["environment"])
+    # A machine behind a proxy or a private certificate authority still reaches its provider.
+    assert {"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE"} <= set(call["environment"])
+    assert "HTTP_PROXY" in call["environment"]
+    assert {"OPENCODE_CONFIG", "SHELL_SESSION_ID", "LLM_API_KEY"}.isdisjoint(call["environment"])
     assert call["secrets"] == []  # LLM_API_KEY was set; the child never saw it
     assert call["argv"] == [
         "run",

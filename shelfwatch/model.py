@@ -591,6 +591,18 @@ class OpenCodeModel(_Metered):
             "LC_ALL",
             "LC_CTYPE",
             "LC_MESSAGES",
+            # A machine behind a proxy or a private certificate authority needs these by name.
+            "HTTP_PROXY",
+            "HTTPS_PROXY",
+            "NO_PROXY",
+            "ALL_PROXY",
+            "http_proxy",
+            "https_proxy",
+            "no_proxy",
+            "all_proxy",
+            "NODE_EXTRA_CA_CERTS",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
         )
         environment = {name: os.environ[name] for name in allowed if name in os.environ}
         environment["PWD"] = str(sandbox)
