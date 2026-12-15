@@ -11,8 +11,10 @@ from pathlib import Path
 import httpx
 from test_model import KEY, live, ok_body
 
+from shelfwatch.budget import BudgetExhausted
 from shelfwatch.cli import main
 from shelfwatch.config import Settings
+from shelfwatch.control import Stopped
 from shelfwatch.fetch import Fetcher
 from shelfwatch.library import LibraryWriter
 from shelfwatch.mocknet import MockNet, no_lookup
@@ -44,7 +46,9 @@ def recorded(tmp_path: Path, monkeypatch, code: int = 0, **more) -> tuple[Sessio
 SET_ASIDE = "files carrying the input id were compared by name only: the recording does not hold it"
 
 
-def live_recorded(tmp_path: Path, monkeypatch, **more) -> tuple[Session, Settings, object]:
+def live_recorded(
+    tmp_path: Path, monkeypatch, refusing: bool = False, **more
+) -> tuple[Session, Settings, object]:
     """One cycle in live mode, with the recorder on: the recorded sources as its network
     and a canned OpenAI-compatible endpoint as its model, answering what the mock rules
     would. What a live run writes, a live run writes here, without a key or a network."""
@@ -69,6 +73,8 @@ def live_recorded(tmp_path: Path, monkeypatch, **more) -> tuple[Session, Setting
     rules = mock_rules(profile)
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if refusing:  # a closed port: nothing leaves the machine
+            raise httpx.ConnectError("connection refused")
         user = json.loads(request.content)["messages"][-1]["content"]
         kind = re.search(r"^TASK: (\w+)", user, re.M).group(1)
         payload = json.loads(re.search(r"```json\n(.*?)\n```", user, re.S).group(1))
@@ -91,8 +97,11 @@ def live_recorded(tmp_path: Path, monkeypatch, **more) -> tuple[Session, Setting
                 fetcher,
                 LibraryWriter(run),
             )
-            await pipeline.watch()
-            await pipeline.brief()
+            try:
+                await pipeline.watch()
+                await pipeline.brief()
+            except (Stopped, BudgetExhausted):
+                pass  # a run that stopped is recorded as much as one that completed
 
     asyncio.run(cycle())
     (folder,) = (home / "state" / "sessions").iterdir()
@@ -362,3 +371,42 @@ def test_a_date_in_a_document_is_judged_against_the_runs_day():
         assert "invalid or future publication year" not in problems
     codes, problems = findings()
     assert "future_date" in codes and "invalid or future publication year" in problems
+
+
+def test_a_live_cycle_whose_model_never_answered_replays_to_the_same_words(tmp_path, monkeypatch):
+    """The run an owner most wants to see again may be one whose model was unreachable.
+    What the trace says of each candidate, 'model network: ConnectError', is the failure's
+    detail, so the session keeps the detail beside the rule and the replay raises with it."""
+    session, _settings, profile = live_recorded(tmp_path, monkeypatch, refusing=True)
+    reasons = {
+        (row["data"]["state"], row["data"].get("reason"))
+        for row in session.trace
+        if row["event"] == "candidate.state"
+    }
+    assert ("failed", "model network: ConnectError") in reasons
+    assert {reason for state, reason in reasons if state == "failed"} == {
+        "model network: ConnectError"
+    }
+    assert session.trace[-1]["data"]["outcome"] == "stopped"
+
+    settings, _ = replay_settings(tmp_path, session)
+
+    assert asyncio.run(replay(session, settings, profile)) == []
+
+
+def test_what_the_owner_adds_is_masked_in_place_and_nothing_else_is_touched(tmp_path, monkeypatch):
+    """A short or common value in the extra body must not be masked as a substring, which
+    would cut into the keys and the other settings a replay builds from. Each string value
+    goes in place; the keys, the backend, the model and the endpoint stay whole."""
+    session, _settings, profile = live_recorded(
+        tmp_path, monkeypatch, LLM_EXTRA_BODY='{"note": "x", "vendor": "openai"}'
+    )
+    kept = session.meta["llm"]
+    assert set(kept) == {"backend", "model", "base_url", "extra_body"}
+    assert kept["backend"] == "openai" and kept["model"] == "canned"
+    assert kept["extra_body"] == {"note": "[REDACTED]", "vendor": "[REDACTED]"}
+    assert session.meta["extra_body_kept"] is False
+
+    settings, _ = replay_settings(tmp_path, session)
+
+    assert asyncio.run(replay(session, settings, profile)) == [SET_ASIDE]
