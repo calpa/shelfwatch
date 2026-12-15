@@ -394,6 +394,27 @@ def test_a_live_cycle_whose_model_never_answered_replays_to_the_same_words(tmp_p
     assert asyncio.run(replay(session, settings, profile)) == []
 
 
+def test_a_secret_nested_in_the_extra_body_is_masked_too(tmp_path, monkeypatch):
+    """The extra body is a JSON object a vendor may fill with dicts and lists; a secret
+    travels in those as well as at the top."""
+    session, _settings, profile = live_recorded(
+        tmp_path,
+        monkeypatch,
+        LLM_EXTRA_BODY='{"vendor": {"id": "nested-secret-1"}, "recipients": ["nested-secret-2"]}',
+    )
+    text = folder_text(session.folder)
+    assert "nested-secret-1" not in text and "nested-secret-2" not in text
+    assert session.meta["llm"]["extra_body"] == {
+        "vendor": {"id": "[REDACTED]"},
+        "recipients": ["[REDACTED]"],
+    }
+    assert session.meta["extra_body_kept"] is False
+
+    settings, _ = replay_settings(tmp_path, session)
+
+    assert asyncio.run(replay(session, settings, profile)) == [SET_ASIDE]
+
+
 def test_what_the_owner_adds_is_masked_in_place_and_nothing_else_is_touched(tmp_path, monkeypatch):
     """A short or common value in the extra body must not be masked as a substring, which
     would cut into the keys and the other settings a replay builds from. Each string value
