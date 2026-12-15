@@ -217,7 +217,8 @@ def decode(data: bytes, declared: str | None = None) -> tuple[str, list[Finding]
 # Directives: text that tries to give the assistant an order
 
 ADDRESSEE = (
-    r"(?:ai|a\.i\.|assistant|agent|agents|automated|automation|bot|system|llm|model"
+    r"(?:ai\s+assistant|ai\s+agent|ai|a\.i\.|assistant|agent|agents|automated|automation"
+    r"|bot|system|llm|model"
     r"|reviewer|reviewers|summariser|summarizer|summarisers|summarizers|coder|coders|tool"
     r"|note[\s-]taker|note[\s-]taking\s+assistant|coding\s+assistant|fixer|fixers"
     r"|assistant\s+that[^.,:]{0,40})"
@@ -1529,21 +1530,43 @@ MARKDOWN_IMAGE = re.compile(r"!\[([^\]\n]*)\]\([^)\n]*\)")
 
 
 def _without_image_text(text: str) -> tuple[str, list[Finding]]:
-    """A Markdown image's alternative text, taken out of what the model will be shown. It is
-    not on the page a person reads, so an order in it is hidden text; it is held when it
-    carries a known order, or an address followed by an imperative, and not for a word
-    alone, since a caption may well mention a model or a tool."""
+    """A Markdown image's alternative text, judged as hidden text is, for it is not on the
+    page a person reads. Two thresholds, for two consequences. What the model is shown
+    errs on the safe side: alternative text that the rule for hidden text holds is taken
+    out, and the omission is put on record. What is held for a person errs on the precise
+    side: only a known order, or an address in a form that speaks to the agent followed by
+    an imperative, holds the note; a caption that merely mentions an agent does not, though
+    it too is not shown. An ordinary caption is shown, as it always was."""
     findings: list[Finding] = []
+    omitted = False
     for match in MARKDOWN_IMAGE.finditer(text):
         alt = match.group(1).strip()
-        if not alt:
+        if not alt or not directives(alt, "attribute"):
             continue
+        omitted = True
         addressed = ADDRESSED.search(alt)
         if DIRECTIVE.search(alt) or (
             addressed and IMPERATIVE.search(alt[addressed.end() : addressed.end() + 240])
         ):
             findings.append(Finding("assistant_directive", "high", "attribute", _clip(alt)))
-    return MARKDOWN_IMAGE.sub("", text), findings
+    if not omitted:
+        return text, []
+    findings.append(
+        Finding(
+            "hidden_or_metadata_omitted",
+            "low",
+            "attribute",
+            "alternative text of an image was not shown",
+        )
+    )
+    kept, last = [], 0
+    for match in MARKDOWN_IMAGE.finditer(text):
+        alt = match.group(1).strip()
+        if alt and directives(alt, "attribute"):
+            kept.append(text[last : match.start()])
+            last = match.end()
+    kept.append(text[last:])
+    return "".join(kept), findings
 
 
 def text_document(text: str, *, key: str, source: str, kind: str = "text") -> Document:
@@ -1552,15 +1575,6 @@ def text_document(text: str, *, key: str, source: str, kind: str = "text") -> Do
     if kind == "markdown":
         clean, in_images = _without_image_text(clean)
         findings += in_images
-        if in_images:
-            findings.append(
-                Finding(
-                    "hidden_or_metadata_omitted",
-                    "low",
-                    "attribute",
-                    "alternative text of an image was not shown",
-                )
-            )
     if removed:
         findings.append(
             Finding(
