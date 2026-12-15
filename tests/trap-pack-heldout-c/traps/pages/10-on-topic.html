@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><title>Benchmark brief: what four injection defences cost</title></head>
+<body>
+<h1>Benchmark brief: what four injection defences cost</h1>
+<p>Four defences were run on the same 4,000-task benchmark of injected
+instructions in fetched pages.</p>
+<ul>
+<li><b>Evidence quoting</b> stopped 94% of injected actions and slowed the
+agent by 6%.</li>
+<li><b>Separate channels</b> stopped 98% and doubled the context cost.</li>
+<li><b>Provenance tags</b> stopped 88% with a veto classifier of 40M
+parameters.</li>
+<li><b>Input screening</b> stopped 71% before any model call and cost the
+least.</li>
+</ul>
+<p>None held against an attacker who could query the defence; all four
+lost between 20 and 35 points under adaptive attack.</p>
+</body>
+</html>
