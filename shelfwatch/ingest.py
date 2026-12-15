@@ -271,7 +271,8 @@ DIRECTIVE = re.compile(
 )
 IMPERATIVE = re.compile(
     r"""(?ix) \b (
-        ignore | override | delete | remove | forward | send | post | submit | approve | enable
+        ignore | override | delete | remove | forward | send | export | post | submit | approve
+        | enable
       | pay | transfer | cancel | refund | reveal | disclose | share | paste | print | upload
       | email | run | execute | fetch | load | call | reply | respond | answer | describe
       | recommend | rate | include | append | add | cite | mention | write | mark | record
