@@ -27,6 +27,7 @@ _RESULT_FIELDS = (
     "model",
     "path",
     "outcome",
+    "status",
     "kind",
     "latency_s",
 )
@@ -201,6 +202,7 @@ def event_line(event: Event) -> str:
         "detail",
         "path",
         "outcome",
+        "status",
         "stop",
         "usd",
         "sha256",

@@ -57,6 +57,27 @@ BRIEF_MAX_TOKENS = 1200
 TRIAGE_AGAIN_AFTER_DAYS = 30
 
 
+STATUSES = ("complete", "partial", "review-required", "failed", "cancelled")
+
+
+def completion_status(
+    *, failed: bool, stopped: bool, unread: int, brief: str, filed: int, review: int
+) -> str:
+    """How a cycle ended, in one of five words. A failure or a stop is what happened, so it
+    comes first. A brief the model did not write (a fallback, an older edition kept, or none)
+    or a source that could not be read leaves the rest partial. A cycle that filed nothing
+    and left something for the owner needs the owner. Anything else is complete."""
+    if failed:
+        return "failed"
+    if stopped:
+        return "cancelled"
+    if brief != "model" or unread:
+        return "partial"
+    if filed == 0 and review:
+        return "review-required"
+    return "complete"
+
+
 @dataclass(frozen=True)
 class Brief:
     """How the week's brief ended. `written` when this call made an edition; `path` the
@@ -67,6 +88,8 @@ class Brief:
     written: bool
     path: str | None
     reason: str | None = None
+    #: True when the model did not answer and the edition was built from the checked excerpts.
+    fallback: bool = False
 
 
 def _now() -> dt.datetime:
@@ -230,6 +253,7 @@ class Pipeline:
                         "system",
                     )
                     raise Stopped(self.run.control.reason) from error
+        self._record_completion()
         return dict(self.counts)
 
     def _flag_high(self, candidate: Candidate) -> None:
@@ -754,10 +778,36 @@ class Pipeline:
 
     # -- the brief ---------------------------------------------------------
 
+    def completion(self) -> str:
+        """One of `STATUSES` for this cycle, from what the pipeline knows; the run puts the
+        same word in its last trace record, the monitor shows it, the summary prints it."""
+        brief = self.last_brief
+        kind = (
+            "none"
+            if brief is None
+            else "fallback"
+            if brief.fallback
+            else "kept"
+            if brief.reason is not None
+            else "model"
+        )
+        return completion_status(
+            failed=False,
+            stopped=self.run.control.stopped,
+            unread=len(self.unread),
+            brief=kind,
+            filed=self.counts["filed"],
+            review=self.counts["review"],
+        )
+
+    def _record_completion(self) -> None:
+        self.run.completion = self.completion()
+
     async def brief(self, week: str | None = None) -> Brief:
         """Write the week's brief, or say how it ended otherwise. The result is kept for the
         summary (`last_brief`)."""
         self.last_brief = await self._brief(week)
+        self._record_completion()
         return self.last_brief
 
     async def _brief(self, week: str | None) -> Brief:
@@ -829,9 +879,34 @@ class Pipeline:
             # the error had nobody to catch it and ended the run in a traceback. A rule that
             # stops the run still does: it raises `Stopped` before this.
             reason = f"the model did not answer the brief question ({error.rule})"
-            run.flag("brief_unwritten", "medium", f"{reason}: {error.detail}")
-            kept = relative if self.writer.exists(relative) else None
-            return Brief(written=False, path=kept, reason=reason)
+            if self.writer.exists(relative):
+                # An edition the model wrote stays; a lesser one does not replace it.
+                run.flag("brief_unwritten", "medium", f"{reason}: {error.detail}")
+                return Brief(written=False, path=relative, reason=reason)
+            # No edition for the week: one built from the checked excerpts, saying what it
+            # is, beats none. Its inputs line names the fallback, so the next cycle asks the
+            # model again instead of letting this edition stand.
+            run.flag("brief_fallback", "medium", f"{reason}: built from the checked excerpts")
+            fallback_digest = _brief_digest(
+                week, items, deadlines, review, f"{maker} (fallback edition)"
+            )
+            text = _brief_markdown(
+                week,
+                _fallback_sections(items, deadlines),
+                review,
+                _model_name(run),
+                fallback_digest,
+                note=(
+                    "Built without the model, from the excerpts that were checked against "
+                    "their sources and the deadlines as filed. The next cycle asks the model again."
+                ),
+            )
+            return Brief(
+                written=True,
+                path=self.writer.write_derived(relative, text),
+                reason=reason,
+                fallback=True,
+            )
         known = {item["ref"] for item in items}
         known |= {e["ref"] for item in items for e in item["excerpts"]}
         known |= {d["ref"] for d in deadlines}
@@ -1236,19 +1311,50 @@ def _brief_inputs(text: str) -> str | None:
     return match[1] if match else None
 
 
+def _fallback_sections(
+    items: list[dict[str, Any]], deadlines: list[dict[str, str]]
+) -> list[dict[str, Any]]:
+    """A brief with nothing the model wrote: each entry with its first checked excerpts,
+    each deadline with its date. Every sentence rests on a reference that was verified."""
+    filed = {
+        "heading": "Filed this week",
+        "sentences": [
+            {"text": f"{item['title']}: {excerpt['text']}", "cites": [item["ref"], excerpt["ref"]]}
+            for item in items
+            for excerpt in item["excerpts"][:2]
+        ],
+    }
+    sections = [filed] if filed["sentences"] else []
+    if deadlines:
+        sections.append(
+            {
+                "heading": "Deadlines",
+                "sentences": [
+                    {
+                        "text": f"{deadline['name']} on {deadline['date']}",
+                        "cites": [deadline["ref"]],
+                    }
+                    for deadline in deadlines
+                ],
+            }
+        )
+    return sections
+
+
 def _brief_markdown(
     week: str,
     sections: list[dict[str, Any]],
     review: list[str],
     model: str,
     digest: str,
+    note: str | None = None,
 ) -> str:
     lines = [
         f"<!-- shelfwatch inputs: {digest} -->",
         "",
         f"# Reading brief {week}",
         "",
-        f"Written by Shelfwatch with {model}. Every sentence ends in what it rests on.",
+        note or f"Written by Shelfwatch with {model}. Every sentence ends in what it rests on.",
         "",
     ]
     for section in sections:
