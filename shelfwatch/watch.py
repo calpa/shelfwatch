@@ -622,7 +622,7 @@ class Pipeline:
                     "record_unreadable", "medium", f"deadlines/{filename} is not a deadline record"
                 )
                 continue
-            labels.add(record["id"])
+            labels.add(record.get("id", ""))
         # Two dates on file for one event: the later one is what a new date is compared with.
         events = {}
         for key, record in known.items():
