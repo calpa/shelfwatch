@@ -14,7 +14,7 @@ from conftest import review_text
 
 from shelfwatch import events, ingest, intake, mocknet
 from shelfwatch.cli import main
-from shelfwatch.config import download_ref
+from shelfwatch.config import download_ref, state_dir
 from shelfwatch.control import STOP_FILE
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -852,3 +852,6 @@ def test_the_terminal_never_shows_a_secret_the_agent_was_started_with(tmp_path, 
     said = capfd.readouterr()
     assert SENTINEL not in said.out + said.err
     assert "shelf cannot read: nowhere-[REDACTED].md" in said.out
+    # What each cycle kept for `shelf status` is masked the same way.
+    kept = list((state_dir(env) / "cycles").glob("*.json"))
+    assert len(kept) == 2 and all(SENTINEL not in p.read_text() for p in kept)

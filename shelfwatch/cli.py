@@ -7,12 +7,13 @@ import asyncio
 import datetime as dt
 import os
 import re
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from shelfwatch import __version__, events
+from shelfwatch import __version__, events, schedule
 from shelfwatch.budget import Budget, BudgetExhausted
 from shelfwatch.config import ConfigError, Settings, ledger_settings, state_dir
 from shelfwatch.control import STOP_FILE, Stopped
@@ -118,6 +119,22 @@ def _parser() -> argparse.ArgumentParser:
     brief.add_argument("--monitor", action="store_true", help="stream actions and reasons")
     brief.add_argument("--mock", action="store_true", help=mock_help)
     brief.set_defaults(action=lambda args, environ: _drive(args, environ, _brief))
+
+    daemon = sub.add_parser(
+        "schedule",
+        help="start a cycle whenever the profile's [schedule] table says, until stopped",
+    )
+    daemon.add_argument("--next", action="store_true", help="print what is next, then exit")
+    daemon.add_argument("--allow-paid", action="store_true", help="authorize capped model charges")
+    daemon.add_argument("--monitor", action="store_true", help="stream actions and reasons")
+    daemon.add_argument("--mock", action="store_true", help=mock_help)
+    daemon.set_defaults(action=_scheduler)
+
+    status = sub.add_parser(
+        "status", help="what the last cycles did and why, from what their monitors kept"
+    )
+    status.add_argument("--cycles", type=int, default=5, help="how many to show, newest first")
+    status.set_defaults(action=_kept_status)
 
     return parser
 
@@ -432,15 +449,36 @@ async def _one_run(
 ) -> int:
     stopped: Stopped | BudgetExhausted | None = None
     code = 0
+    said: list[str] = []
+
+    def say(line: str) -> None:
+        """The summary as it is printed, kept for `shelf status`."""
+        said.append(line)
+        write(line)
+
     try:
         async with _open(settings, profile, output, getattr(args, "trigger", "manual")) as opened:
             try:
-                code = await work(opened.pipeline, args, write)
+                code = await work(opened.pipeline, args, say)
             except (Stopped, BudgetExhausted) as error:
                 stopped = error
     finally:
         if "opened" in locals():
-            _report(opened, stopped, write)
+            _report(opened, stopped, say)
+            try:
+                schedule.keep_cycle(
+                    settings.state_dir,
+                    {
+                        "run_id": opened.run.id,
+                        "command": args.command,
+                        "trigger": getattr(args, "trigger", "manual"),
+                        "summary": said,
+                        "monitor": opened.run.monitor.snapshot(),
+                    },
+                    settings.secrets,
+                )
+            except OSError as error:
+                write(f"cycle not kept for `shelf status`: {error}")
     return STOPPED if stopped else code
 
 
@@ -525,7 +563,7 @@ def _report(
     review = _review_names(run.settings.library_root)
     write(f"mode        {line}")
     write(f"outcome     {outcome}")
-    write(f"status      {_status(opened, stopped)}")
+    write(f"status      {_status(opened)}")
     if unread:
         write(f"sources     unread: {', '.join(unread)}")
     write(
@@ -545,13 +583,108 @@ def _report(
     write(f"trace       {run.trace.path} ({chain if check.ok else check.problems})")
 
 
-def _status(opened: _Opened, stopped: Stopped | BudgetExhausted | None) -> str:
-    """One of the five completion words for the summary. The cycle's own word unless the run
-    was stopped; `failed` is for an exception that was not a stop, which the summary sees
-    only when a caller reports it."""
-    if stopped is not None and not isinstance(stopped, (Stopped, BudgetExhausted)):
-        return "failed"
+def _status(opened: _Opened) -> str:
+    """One of the five completion words for the summary. A stop by a limit goes through the
+    stop flag, so the cycle's own word is already `cancelled`, as the trace's is."""
     return opened.pipeline.completion()
+
+
+def _scheduler(
+    args: argparse.Namespace,
+    environ: Mapping[str, str] | None,
+    *,
+    now: Callable[[], dt.datetime] | None = None,
+    sleep: Callable[[float], None] | None = None,
+) -> int:
+    """Wait for the profile's next time and start the cycle it names, again and again, until
+    the stop flag is set, a cycle ends stopped, or nothing is scheduled. `now` and `sleep`
+    are the clock and the pause; a test passes its own."""
+    now = now or (lambda: dt.datetime.now().astimezone())  # the zone the owner reads
+    sleep = sleep or time.sleep
+    env = dict(os.environ if environ is None else environ)
+    if args.mock:
+        env["AGENT_MODE"] = "mock"
+    known = known_secrets(env)
+
+    def say(line: str) -> None:
+        print(redact(line, known))
+
+    try:
+        settings = Settings.load(env)
+    except ConfigError as error:
+        say(f"shelf will not start: {error}")
+        return 2
+    known = settings.secrets
+    try:
+        profile = load_profile(settings.profile_path)
+    except ProfileError as error:
+        say(f"shelf will not start: {error}")
+        return 2
+    if settings.mode == "live" and not args.allow_paid:
+        say(PAID)
+        return 2
+
+    if args.next:
+        if not profile.schedule:
+            say("the profile schedules nothing")
+        for name, expression in profile.schedule:
+            try:
+                when = schedule.next_due(expression, now())
+            except schedule.ScheduleError as error:
+                say(f"shelf will not start: {error}")
+                return 2
+            say(f"next {name:<5} at {when:%Y-%m-%d %H:%M}  {expression}")
+        return 0
+
+    def stopped() -> str | None:
+        return schedule.stop_reason(settings.state_dir)
+
+    def plan() -> tuple[dt.datetime, str] | None:
+        at = now()
+        dues = [(schedule.next_due(e, at), name) for name, e in profile.schedule]
+        return min(dues) if dues else None
+
+    def wait(when: dt.datetime) -> bool:
+        """Asleep until `when`, awake every second for the stop flag."""
+        while (left := (when - now()).total_seconds()) > 0:
+            sleep(min(left, 1.0))
+            if stopped() is not None:
+                return False
+        return True
+
+    def start(name: str) -> bool:
+        work = _watch if name == "watch" else _brief
+        cycle = argparse.Namespace(
+            **{**vars(args), "command": name, "week": None, "trigger": "schedule"}
+        )
+        return _drive(cycle, env, work) != STOPPED
+
+    schedule.serve(plan=plan, wait=wait, start=start, stopped=stopped, say=say)
+    return 0
+
+
+def _kept_status(args: argparse.Namespace, environ: Mapping[str, str] | None) -> int:
+    """What the last cycles did and why, from the kept monitor snapshots and the stop flag."""
+    settings = _load(environ)
+    if settings is None:
+        return 2
+
+    def write(line: str) -> None:
+        print(redact(line, settings.secrets))
+
+    reason = schedule.stop_reason(settings.state_dir)
+    write("stop        " + (f"{reason}; runs will not start" if reason else "none; runs may start"))
+    kept = schedule.cycles(settings.state_dir)
+    if not kept:
+        write("cycles      none kept yet; each cycle leaves its summary here")
+        return 0
+    shown = kept[: max(1, args.cycles)]
+    more = f"; the newest {len(shown)} of {len(kept)} follow" if len(kept) > len(shown) else ""
+    write(f"cycles      {len(kept)} kept{more}")
+    for cycle in shown:
+        for line in schedule.cycle_lines(cycle):
+            write(line)
+    return 0
 
 
 def _review_names(root: Path) -> list[str]:

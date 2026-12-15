@@ -6,7 +6,8 @@ Use an empty, disposable library when trying it for the first time.
 
 To watch your sources, copy `profile.example.toml` to `profile.toml` and set
 the feed URLs, topic words, and approved PDF hosts. An hourly cron command
-can call `.venv/bin/shelf run --once --trigger schedule` from the checkout.
+can call `.venv/bin/shelf run --once --trigger schedule` from the checkout,
+or `.venv/bin/shelf schedule` can follow the `[schedule]` table itself.
 The watcher takes one entry from each feed in turn, up to its candidate limit,
 so a short feed leaves what it does not use to the others. It reuses a filed
 paper by its stable identity: an article's own URL when the feed gives no ID,

@@ -48,9 +48,10 @@ def test_every_command_the_docs_show_exists():
 
 def test_nothing_is_promised_that_was_never_built():
     """The docs and `shelf doctor` advertised a dashboard on the loopback interface and a
-    `shelf status` command. Neither existed: a judge who followed either hit a dead end."""
+    `shelf status` command. Neither existed: a judge who followed either hit a dead end.
+    `shelf status` is built now (#9); the dashboard still is not."""
     for name, text in promised_lines().items():
-        for promise in ("dashboard", "`shelf status`", "http://127.0.0.1:8787"):
+        for promise in ("dashboard", "http://127.0.0.1:8787"):
             assert promise not in text.casefold(), (name, promise)
 
 

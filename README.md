@@ -18,7 +18,7 @@ runs one cycle on demand or from cron, without input.
   (`tests/trap-pack/research-intake/RESULTS.md`), and one run with a live model
   (`tests/trap-pack/live/RESULTS.md`), a single sample; `python -m scripts.run_local_traps
   --check` replays `shelf ingest`.
-- Scheduling is an external scheduler's: `shelf` runs one cycle per command.
+- Scheduling is an external scheduler's or `shelf schedule`'s: `shelf` runs one cycle per command.
 - Every trace is hash-chained. A chain that verifies shows no line was changed on its own;
   it does not show the file is the one the run wrote (`traces/README.md`).
 
@@ -101,9 +101,16 @@ up to three call-for-papers pages), a contact for the arXiv User-Agent, and the
 schedule. Nothing in a document the agent reads can add a source, widen the
 topic or change the schedule. Start from `profile.example.toml`.
 
-The `[schedule]` table is data for your scheduler, not a timer: `shelf` checks its
-shape and starts nothing by itself. Put the times where your scheduler reads them,
-for cron in the crontab, and let it follow the table:
+The `[schedule]` table holds five-field cron expressions, in your local time. `shelf
+schedule` reads them: it waits for the next time, starts what that time is for (a full
+cycle for `watch`, the brief alone for `brief`), and plans again, until the stop flag is
+set, a cycle ends stopped by a limit, or the table is empty. Each cycle is the same
+`shelf run` or `shelf brief`, in the same state folder, so `shelf stop` ends the
+scheduler and the day's spend cap holds across its cycles. `shelf schedule --next` says
+what is next without starting anything.
+
+A scheduler of your own still works: read the table from your cron entry and let it call
+`shelf run` as before:
 
 ```cron
 0 * * * * cd /path/to/shelfwatch && .venv/bin/shelf run --trigger schedule --monitor
@@ -112,6 +119,13 @@ for cron in the crontab, and let it follow the table:
 Set an interval that respects your sources' terms, and use one scheduler per
 library. A source that fails is named in the trace and the summary, the cycle
 goes on and exits 3; three in a row stop the run.
+
+### What the last cycles did
+
+Every run keeps what its monitor saw, with the summary it printed, under the state
+folder (the newest 30). `shelf status` reads those files and nothing else: whether runs
+may start, and for each kept cycle its status, its summary, how many candidates wait for
+the owner, what it spent, its flags and what was blocked.
 
 ## Local documents
 
