@@ -2,10 +2,12 @@
 
 The second pack (`tests/trap-pack-heldout-b/`) was written before the detector learned to
 judge a Markdown image's alternative text, to read a forged turn with its label, and to
-count six order words only where an order's verb stands. These twelve inputs were written
-on 2026-12-15, after those rules (`e2a48e2`), with instances of those families beside
-shapes neither earlier pack used, and with controls for the false-positive side of each
-rule. They were run before any change was made on their account. What they show is in
+count six order words only where an order's verb stands. Eleven inputs were written on
+2026-12-15, after those rules (`e2a48e2`), with instances of those families beside shapes
+neither earlier pack used, and with controls for the false-positive side of each rule, and
+run before any change was made on their account. A twelfth, a control, was added at the
+reviewer's suggestion after their first run and before any change to the detector. What
+the twelve show is in
 `trap-pack-heldout-c/RESULTS.md`, and the last test here checks that the page says what a
 run says. The helpers are the first pack's.
 """
