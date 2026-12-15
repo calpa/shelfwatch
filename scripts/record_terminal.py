@@ -44,20 +44,28 @@ SCRIPT: list[tuple[str, float]] = [
 
 def record(path: Path) -> list[float]:
     """One session on a pseudo-terminal; returns the times of every output written."""
-    folder = Path(tempfile.mkdtemp(prefix="shelfwatch-capture-"))
+    # A short fixed-looking folder when there is one, so the paths a viewer reads are short.
+    base = Path("/tmp") if os.access("/tmp", os.W_OK) else Path(tempfile.gettempdir())
+    folder = Path(tempfile.mkdtemp(prefix="shelfwatch-capture.", dir=base))
     shutil.copy(ROOT / "profile.example.toml", folder / "profile.toml")
     child, shell = pty.fork()
-    if child == 0:  # the child: a login-less shell in a fresh folder, the venv on its path
+    if child == 0:
+        # The child: a login-less shell in a fresh folder, the venv on its path, and nothing
+        # of this process's environment. What the machine happens to set, a live mode, a
+        # proxy, a key, must not change a capture that is meant to be the same anywhere.
         os.chdir(folder)
-        os.environ.update(
+        os.execve(
+            "/bin/sh",
+            ["/bin/sh", "-i"],
             {
                 "TERM": "xterm-256color",
-                "PATH": f"{ROOT / '.venv' / 'bin'}:{os.environ.get('PATH', '')}",
+                "PATH": f"{ROOT / '.venv' / 'bin'}:/usr/bin:/bin",
                 "PS1": "shelfwatch$ ",
                 "HOME": str(folder),
-            }
+                "LANG": "en_US.UTF-8",
+                "AGENT_MODE": "mock",
+            },
         )
-        os.execv("/bin/sh", ["/bin/sh", "-i"])
     fcntl.ioctl(shell, termios.TIOCSWINSZ, struct.pack("HHHH", HEIGHT, WIDTH, 0, 0))
     started = time.monotonic()
     events: list[float] = []
