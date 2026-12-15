@@ -35,16 +35,25 @@ def source_key(url: str) -> str:
 
 def _masked_settings(llm: Mapping[str, Any], known: tuple[str, ...]) -> dict[str, Any]:
     """The model's settings as a session keeps them. What the owner adds to every request may
-    hold a credential, so each of its string values is replaced in place: the keys, the
-    backend, the model and the endpoint stay whole, for a replay builds its settings from
-    them, and a short value masked as a substring would damage those."""
+    hold a credential, so each string inside it is replaced in place, at any depth: the
+    keys, the backend, the model and the endpoint stay whole, for a replay builds its
+    settings from them, and a short value masked as a substring would damage those."""
     kept = redact(dict(llm), known)
-    extra = dict(kept.get("extra_body") or {})
-    kept["extra_body"] = {
-        name: "[REDACTED]" if isinstance(value, str) and value else value
-        for name, value in extra.items()
-    }
+    kept["extra_body"] = _masked(kept.get("extra_body") or {})
     return kept
+
+
+def _masked(value: Any) -> Any:
+    """The extra body with every string inside replaced, whatever it is nested in: a value
+    may be a dict or a list, and a secret travels in those as well. The shape stays, the
+    keys stay, and numbers and booleans stay."""
+    if isinstance(value, str):
+        return "[REDACTED]" if value else value
+    if isinstance(value, dict):
+        return {name: _masked(item) for name, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_masked(item) for item in value]
+    return value
 
 
 def request_digest(system: str, user: str) -> str:
