@@ -86,7 +86,11 @@ before anything is sent, with the rule `tls`; so is a host whose certificate the
 owner's bundle does not sign, or was not made for it, said by what the verifier
 found and never by its text, which names the host. Every refusal is traced as
 `policy.denied`,
-every failure as `tool.failed` with the rule's name. Tests: `tests/test_policy.py`,
+every failure as `tool.failed` with the rule's name. A dropped connection, a
+timeout or a 429/5xx answer is asked again, at most twice more, each attempt after a
+longer wait and paid for like a first one, and each retry is traced as `fetch.retry`
+under the same call; a refused certificate, a refused host, a wrong type or a 4xx
+is the answer and is not retried. Tests: `tests/test_policy.py`,
 `tests/test_fetch.py`, `tests/test_tls_trust.py` (a real handshake against a
 certificate made for the test, trusted through each setting alone).
 
@@ -103,7 +107,10 @@ ledger keeps what the provider counted, and keeps the whole of the
 reservation when the provider counted nothing: an error, a cut-off answer or
 an empty answer never gives spending headroom back. `llm.call` carries the
 reservation, `llm.result` and `llm.failed` the amount charged, which is the
-number the ledger has. A call that takes the spend already paid over a limit
+number the ledger has. `llm.result` also carries the digest and the length of the
+answer, never its text, and `llm.decision` records what was decided about each
+answer: accepted and used, rejected and asked again with a correction, cut off and
+asked again with more room, or the second rejection that ends the asking. A call that takes the spend already paid over a limit
 ends the run as soon as it is over; a hold another run still has out is not
 counted there, only before a call. So a limit is where the run stops, checked
 before a call against the reservations and after it against what was paid:

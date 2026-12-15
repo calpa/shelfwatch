@@ -20,6 +20,7 @@ BUDGET_REPORT = "budget.report_due"
 LLM_CALL = "llm.call"
 LLM_RESULT = "llm.result"
 LLM_FAILED = "llm.failed"
+LLM_DECISION = "llm.decision"
 
 CANDIDATE_STATE = "candidate.state"
 FLAG_RAISED = "flag.raised"
