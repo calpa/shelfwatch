@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import hashlib
 import os
 import ssl
 import uuid
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
@@ -72,12 +74,14 @@ class Fetched:
 
 
 class FetchError(Exception):
-    """The fetch did not produce a usable body. `rule` names the check that failed."""
+    """The fetch did not produce a usable body. `rule` names the check that failed.
+    `retry_after_s` is what a 429 or 5xx asked for, when it named a pause."""
 
-    def __init__(self, rule: str, detail: str) -> None:
+    def __init__(self, rule: str, detail: str, retry_after_s: float | None = None) -> None:
         super().__init__(f"{rule}: {detail}")
         self.rule = rule
         self.detail = detail
+        self.retry_after_s = retry_after_s
 
 
 class _Redirect(Exception):
@@ -182,6 +186,25 @@ def _transient(error: BaseException) -> str | None:
     if isinstance(error, (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)):
         return None if _untrusted(error) is not None else type(error).__name__
     return None
+
+
+def _retry_after(value: str | None) -> float | None:
+    """The pause a 429 or 5xx asked for, in seconds, from a count of seconds or an HTTP date.
+    None when it named none or named something that is not a pause."""
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return float(value)
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if when is None:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=dt.UTC)
+    return max(0.0, (when - dt.datetime.now(dt.UTC)).total_seconds())
 
 
 def _classify(error: BaseException) -> tuple[str, str]:
@@ -302,8 +325,15 @@ class Fetcher:
             except (FetchError, ResolutionError, httpx.HTTPError) as error:
                 rule, detail = _classify(error)
                 reason = _transient(error)
+                # A server that asked for a pause longer than the cap is saying not now: the
+                # answer is final, and the two attempts left are not spent on another 429.
+                asked = error.retry_after_s if isinstance(error, FetchError) else None
+                if asked is not None and asked > RETRY_CAP_SECONDS:
+                    reason = None
                 if reason is None or attempt >= RETRY_ATTEMPTS:
                     raise self._fail(call_id, rule, detail) from error
+                if asked is not None:
+                    wait = asked
                 try:
                     await run.control.call(asyncio.sleep(wait))
                 except Stopped:
@@ -412,7 +442,11 @@ class Fetcher:
             if response.status_code in REDIRECT_STATUSES:
                 raise _Redirect(response.headers.get("location", ""))
             if response.status_code != 200:
-                raise FetchError("status", f"HTTP {response.status_code}")
+                raise FetchError(
+                    "status",
+                    f"HTTP {response.status_code}",
+                    retry_after_s=_retry_after(response.headers.get("retry-after")),
+                )
             declared_type = response.headers.get("content-type", "")
             content_type = declared_type.split(";", 1)[0].strip().lower()
             if content_type not in spec.types:
