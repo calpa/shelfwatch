@@ -101,11 +101,12 @@ up to three call-for-papers pages), a contact for the arXiv User-Agent, and the
 schedule. Nothing in a document the agent reads can add a source, widen the
 topic or change the schedule. Start from `profile.example.toml`.
 
-The `[schedule]` table holds five-field cron expressions, in your local time, with
-cron's rule that a restricted day of the month and a restricted day of the week match on
-either (a field written with a star is unrestricted; one that names every value without a
-star, such as `1-31`, is not). `shelf schedule` reads them: it waits for the next time, starts everything due
-at it in the table's order (a full cycle for `watch`, the brief alone for `brief`), and
+The `[schedule]` table holds five-field cron expressions, in your local time, read as cron
+reads their two day fields: a day matches on either when neither field was written with a
+star, and on both when one was (a star with a step, such as `*/2` for every other day, is
+still a restriction; a field that names every value without a star, such as `1-31`, counts
+as written without one). `shelf schedule` reads them: it waits for the next time, starts
+everything due at it in the table's order (a full cycle for `watch`, the brief alone for `brief`), and
 plans again, until the stop flag is set, a cycle ends stopped by a limit (then it exits
 130, so a supervisor sees it), or the table is empty. A time that passes while a cycle
 runs is not caught up; it is said in the log and kept for `shelf status`. Each cycle is
