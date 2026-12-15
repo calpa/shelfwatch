@@ -103,7 +103,8 @@ topic or change the schedule. Start from `profile.example.toml`.
 
 The `[schedule]` table holds five-field cron expressions, in your local time, with
 cron's rule that a restricted day of the month and a restricted day of the week match on
-either. `shelf schedule` reads them: it waits for the next time, starts everything due
+either (a field written with a star is unrestricted; one that names every value without a
+star, such as `1-31`, is not). `shelf schedule` reads them: it waits for the next time, starts everything due
 at it in the table's order (a full cycle for `watch`, the brief alone for `brief`), and
 plans again, until the stop flag is set, a cycle ends stopped by a limit (then it exits
 130, so a supervisor sees it), or the table is empty. A time that passes while a cycle

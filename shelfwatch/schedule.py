@@ -35,10 +35,6 @@ class ScheduleError(ValueError):
     """The expression is not five cron fields with values in range."""
 
 
-_EVERY_DAY = frozenset(range(1, 32))
-_EVERY_WEEKDAY = frozenset(range(7))
-
-
 class _Times(NamedTuple):
     minutes: frozenset[int]
     hours: frozenset[int]
@@ -46,6 +42,11 @@ class _Times(NamedTuple):
     months: frozenset[int]
     #: Monday is 0 and Sunday is 6, as `date.weekday()` counts, whatever the expression used.
     weekdays: frozenset[int]
+    #: Whether the day of the month and the day of the week were written with a star. That,
+    #: not whether the set happens to hold every value, is what cron goes by: "1-31" is a
+    #: restricted day of the month, and "0-6" a restricted day of the week.
+    every_day_written: bool
+    every_weekday_written: bool
 
 
 def next_due(expression: str, now: dt.datetime) -> dt.datetime:
@@ -71,11 +72,11 @@ def _is_the_day(day: dt.date, times: _Times) -> bool:
         return False
     on_month_day = day.day in times.days
     on_weekday = day.weekday() in times.weekdays
-    if times.days == _EVERY_DAY and times.weekdays == _EVERY_WEEKDAY:
+    if times.every_day_written and times.every_weekday_written:
         return True
-    if times.days == _EVERY_DAY:
+    if times.every_day_written:
         return on_weekday
-    if times.weekdays == _EVERY_WEEKDAY:
+    if times.every_weekday_written:
         return on_month_day
     return on_month_day or on_weekday
 
@@ -90,7 +91,15 @@ def _parse(expression: str) -> _Times:
     )
     # cron writes Sunday as 0 or as 7; the calendar's Sunday is weekday 6.
     weekdays = frozenset((day - 1) % 7 for day in weekdays)
-    return _Times(minutes, hours, days, months, weekdays)
+    return _Times(
+        minutes,
+        hours,
+        days,
+        months,
+        weekdays,
+        parts[2].startswith("*"),
+        parts[4].startswith("*"),
+    )
 
 
 def _values(part: str, low: int, high: int, name: str) -> frozenset[int]:
