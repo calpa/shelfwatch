@@ -193,9 +193,14 @@ empty state folder; the comparison says so in its end line.
 - `shelf ingest <files or folders>` reads documents the way it reads a source:
   what is on the topic is filed with checked quotes; what carries hidden text
   or an order to the agent is held in `review/`; broken data is reported row by
-  row. A local document is known by the digest of its bytes and its kind, not
-  by its path: the same file is one document wherever it sits and whatever it
-  is called, the same text as `.md` and as `.txt` is two, and a note that
+  row. An order is an address to the agent followed by a verb; six verbs, export,
+  exfiltrate, drop, leak, overwrite and shell, count only where an order's verb stands,
+  at the start of the clause or after a modal, a helper or "you", and followed by an
+  object. A request that mentions one as a noun is not held; one that has it there is
+  held for review, even in a relative clause ("the figures you export every week"), which
+  is the cheaper side of that trade. A local document is known by the digest of its bytes
+  and its kind, not by its path: the same file is one document wherever it sits and
+  whatever it is called, the same text as `.md` and as `.txt` is two, and a note that
   merely links to a paper is not that paper. An edited file is a new document:
   its entry is filed beside the old one's, and when the title is the same the
   revision is left in `review/` as a possible duplicate, for you to decide.
