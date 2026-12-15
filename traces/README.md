@@ -41,7 +41,11 @@ off at the output cap (`llm.failed`, `truncated`), the second, with twice the
 room, was written. The writer redacted each event before hashing it, as for
 the sandbox trace. The library was disposable and held nothing personal; the
 sources were arXiv, the NIST news feed and one workshop's call for papers.
-Nothing here is replayed, since a live model answers differently each time.
+The answers the model gave this run were not recorded, so the run itself is not
+replayed. The twenty live `shelf ingest` runs of the trap pack
+(`tests/trap-pack/live/`) kept theirs, and `tests/test_replay_live.py` replays each
+from them; a run started with `RECORD_SESSION=1` keeps what a replay needs
+(README, "Replay a recorded session").
 The hash of the last line is
 `sha256:883b9ddc494f7cfb5ade295d087a2eea1cf4979e33cc1473cdbf42d8467ab901`:
 compared with it, the file is the one the run wrote.

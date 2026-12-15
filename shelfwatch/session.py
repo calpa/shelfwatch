@@ -1,0 +1,158 @@
+"""A recorded session: what a run was shown and what it answered.
+
+With `RECORD_SESSION=1` a run keeps, in a folder of its own under the state folder, every
+source it fetched (the bytes, named by their digest) and every answer the model gave (the
+digest of what it was asked and the answer's text, or the rule it failed by), and at the
+end its trace and its profile. `shelfwatch.replay` runs that cycle again from these files
+alone, with no key and no network, standing at the minute it was made.
+
+Nothing is written into the trace that was not written before: the answers live in the
+session folder, which is the owner's to keep or to commit as evidence.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from collections import defaultdict, deque
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from shelfwatch.redact import redact
+
+
+def request_digest(system: str, user: str) -> str:
+    """What names a question: the system text and the message, together."""
+    named = json.dumps({"system": system, "user": user}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(named.encode()).hexdigest()
+
+
+class SessionRecorder:
+    """Writes one run's session as it goes. Every write is a whole line appended."""
+
+    def __init__(self, folder: Path, known: tuple[str, ...]) -> None:
+        self.folder = folder
+        self.known = known
+        (folder / "sources").mkdir(parents=True, exist_ok=True)
+        self._answers = (folder / "answers.jsonl").open("a", encoding="utf-8")
+        self._sources = (folder / "sources.jsonl").open("a", encoding="utf-8")
+
+    def answered(self, call_id: str, kind: str, system: str, user: str, answer: str) -> None:
+        self._write(
+            self._answers,
+            {
+                "call_id": call_id,
+                "kind": kind,
+                "request": request_digest(system, user),
+                "answer": redact(answer, self.known),
+            },
+        )
+
+    def failed(self, call_id: str, kind: str, system: str, user: str, rule: str) -> None:
+        self._write(
+            self._answers,
+            {
+                "call_id": call_id,
+                "kind": kind,
+                "request": request_digest(system, user),
+                "failed": rule,
+            },
+        )
+
+    def source(self, url: str, status: int, content_type: str, body: bytes) -> None:
+        digest = hashlib.sha256(body).hexdigest()
+        path = self.folder / "sources" / digest
+        if not path.exists():
+            path.write_bytes(body)
+        self._write(
+            self._sources,
+            {
+                "url": url,
+                "status": status,
+                "content_type": content_type,
+                "bytes": len(body),
+                "sha256": digest,
+            },
+        )
+
+    def close(
+        self,
+        *,
+        started_at: str,
+        mode: str,
+        model: str,
+        limits: Mapping[str, Any],
+        trace: Path,
+        profile: Path,
+        llm: Mapping[str, Any] | None = None,
+    ) -> None:
+        self._answers.close()
+        self._sources.close()
+        self._write(
+            (self.folder / "meta.json").open("w", encoding="utf-8"),
+            {
+                "started_at": started_at,
+                "mode": mode,
+                "model": model,
+                # What a triage record is named by, never the key: a replay needs it whole.
+                "llm": None if llm is None else dict(llm),
+                "limits": dict(limits),
+            },
+        )
+        shutil.copyfile(trace, self.folder / "trace.jsonl")
+        shutil.copyfile(profile, self.folder / "profile.toml")
+
+    @staticmethod
+    def _write(handle: Any, record: Mapping[str, Any]) -> None:
+        handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        handle.flush()
+
+
+class Session:
+    """A recorded session as a replay reads it: answers by the digest of their question,
+    sources by their URL, the trace, and what the run started with."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.meta: dict[str, Any] = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+        self.answers: dict[tuple[str, str], deque[dict[str, Any]]] = defaultdict(deque)
+        for line in (folder / "answers.jsonl").read_text(encoding="utf-8").splitlines():
+            record = json.loads(line)
+            self.answers[(record["kind"], record["request"])].append(record)
+        self.sources: dict[str, dict[str, Any]] = {}
+        for line in (folder / "sources.jsonl").read_text(encoding="utf-8").splitlines():
+            record = json.loads(line)
+            self.sources.setdefault(record["url"], record)
+        self.trace: list[dict[str, Any]] = [
+            json.loads(line)
+            for line in (folder / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+            if line
+        ]
+
+    @classmethod
+    def from_calls(
+        cls, calls: list[dict[str, Any]], trace: list[dict[str, Any]], **meta: Any
+    ) -> Session:
+        """A session from what a harness recorded by hand: each call's system text, message
+        and answer, the run's trace, and what the run started with. No folder is read."""
+        session = cls.__new__(cls)
+        session.folder = Path(".")
+        session.meta = dict(meta)
+        session.answers = defaultdict(deque)
+        for call in calls:
+            session.answers[
+                (str(call["kind"]), request_digest(call["system"], call["user"]))
+            ].append({"answer": call["answer"]})
+        session.sources = {}
+        session.trace = trace
+        return session
+
+    def take(self, kind: str, system: str, user: str) -> dict[str, Any] | None:
+        """The next recorded answer to exactly this question, or None when there is none."""
+        queue = self.answers.get((kind, request_digest(system, user)))
+        return queue.popleft() if queue else None
+
+    def source_for(self, url: str) -> dict[str, Any] | None:
+        return self.sources.get(url)

@@ -17,15 +17,28 @@ from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
-from shelfwatch import __version__, events
+from shelfwatch import __version__, clock, events
 from shelfwatch.budget import Budget, BudgetExhausted, Reservation
-from shelfwatch.config import Settings, safe_url
+from shelfwatch.config import LLMSettings, Settings, safe_url
 from shelfwatch.control import Control, Stopped
 from shelfwatch.logs import ScrubbedLogs, origin_only_httpx_logs
 from shelfwatch.model import describe
 from shelfwatch.monitor import Monitor
 from shelfwatch.policy import Decision, Policy, PolicyDenied, ResolutionError, resolve
+from shelfwatch.session import SessionRecorder
 from shelfwatch.trace import Event, Trace
+
+
+def _llm_settings(llm: LLMSettings) -> dict[str, Any]:
+    """What a replay must know of the model's settings to name a triage record as the run
+    did. The key is not among them, and nothing else that is not a setting."""
+    return {
+        "backend": llm.backend,
+        "model": llm.model,
+        "base_url": llm.base_url,
+        "extra_body": llm.extra_body,
+    }
+
 
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
 Resolver = Callable[[str], Awaitable[tuple[str, ...]]]
@@ -81,12 +94,23 @@ class Run:
         #: How the cycle ended, in one of `watch.STATUSES`; the pipeline sets it, the last
         #: trace record carries it, and a failure or a stop overrides it here.
         self.completion: str | None = None
+        #: What the run was shown and answered, when `RECORD_SESSION` asked for it.
+        self.session: SessionRecorder | None = (
+            SessionRecorder(self.settings.state_dir / "sessions" / self.id, self.known)
+            if self.settings.record_session
+            else None
+        )
         self._logs = ScrubbedLogs(self.known)
         origin_only_httpx_logs()
         self._started = 0.0
 
     async def __aenter__(self) -> Run:
         self._started = time.monotonic()
+        # Every date and stamp a run writes into its files is the instant it began, so a
+        # replay standing at that instant writes the same files. The trace's own times,
+        # and the ledger's day, are real: they say when each thing happened.
+        self._stand = clock.frozen(clock.utc())
+        self._stand.__enter__()
         self._logs.__enter__()
         self.control.set_deadline(self.settings.budgets.seconds)
         self.control.start()
@@ -147,8 +171,22 @@ class Run:
         )
         self.control.close()
         self.trace.close()
+        if self.session is not None:
+            self.session.close(
+                started_at=str(self.monitor.started_at),
+                mode=self.settings.mode,
+                model=self._model_name(),
+                limits=self.budget.snapshot(),
+                trace=self.trace.path,
+                profile=self.settings.profile_path,
+                llm=None if self.settings.llm is None else _llm_settings(self.settings.llm),
+            )
         self._logs.__exit__(None, None, None)
+        self._stand.__exit__(None, None, None)
         return False
+
+    def _model_name(self) -> str:
+        return self.settings.llm.model if self.settings.llm is not None else "mock"
 
     def stage(self, stage: str) -> None:
         self.trace.append("agent", events.RUN_STAGE, stage=stage)

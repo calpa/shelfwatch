@@ -307,6 +307,8 @@ class _Metered:
                 run.release_llm(reserved)  # nothing was sent, so nothing is owed
                 usd, over = 0.0, None
             self._failed(run, call_id, kind, error, started, usd)
+            if run.session is not None:
+                run.session.failed(call_id, kind, system, user, error.rule)
             if over is not None:
                 run.over_budget()  # raises Stopped: a limit was crossed by a call already paid for
             raise
@@ -326,6 +328,8 @@ class _Metered:
             )
             raise
         usd, over = self._settle(run, reserved, tokens_in, max_tokens, used_in, used_out)
+        if run.session is not None:
+            run.session.answered(call_id, kind, system, user, answer)
         run.trace.append(
             "tool",
             events.LLM_RESULT,
