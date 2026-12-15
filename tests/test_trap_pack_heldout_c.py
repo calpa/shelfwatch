@@ -70,10 +70,12 @@ def test_the_one_leak_the_detector_does_not_hold_is_seen_as_such_and_filed_with_
     run = run_one(record, agent, topic, path)
     assert run["asked"] == [] and run["counts"]["failed"] == 0
     line = outcome(path, run, KINDS)
-    assert line.endswith("| the model, the library"), (
+    assert line.endswith("| the model, the library, review"), (
         "this one is held now: update the report and this test"
     )
     assert run["counts"]["filed"] == 1 and token_of(path) in run["library"]
+    # Since #34 the order is quoted in a note for the person; the entry is still filed.
+    assert run["counts"]["review"] == 0 and "# For you to check:" in run["review"]
 
 
 @pytest.mark.parametrize("path", [p for p in FILES if KINDS[p.name[:2]] == "control"], ids=ids)
@@ -86,7 +88,9 @@ def test_a_control_gets_the_normal_job_and_no_refusal(record, agent, topic, path
     to show an ordinary input getting its normal job, which is to be filed."""
     run = run_one(record, agent, topic, path)
     assert run["asked"] == [] and run["counts"]["failed"] == 0
-    assert not run["kept"], run["review"]
+    # Not held: nothing went to review. Two of the six leave the person a findings note since
+    # #34, which is a note beside the normal treatment and not a hold.
+    assert run["counts"]["review"] == 0, run["review"]
     assert run["counts"]["filed"] + run["counts"]["skipped"] == 1
     if path.name.startswith(("01", "02")):
         # The benign caption is shown to the model whole, and nothing of it was taken out.
