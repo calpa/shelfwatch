@@ -78,6 +78,9 @@ class Run:
         )
         self._resolver = resolver
         self._watchdog: asyncio.Task[None] | None = None
+        #: How the cycle ended, in one of `watch.STATUSES`; the pipeline sets it, the last
+        #: trace record carries it, and a failure or a stop overrides it here.
+        self.completion: str | None = None
         self._logs = ScrubbedLogs(self.known)
         origin_only_httpx_logs()
         self._started = 0.0
@@ -109,6 +112,15 @@ class Run:
             self._report_due(self.budget.total_usd)
         return self
 
+    def _status(self, outcome: str) -> str | None:
+        """The completion word for the last trace record: a failure or a stop is what happened;
+        otherwise what the pipeline recorded, and nothing for a run that was not a cycle."""
+        if outcome == "failed":
+            return "failed"
+        if outcome == "stopped":
+            return "cancelled"
+        return self.completion
+
     async def __aexit__(self, exc_type: object, exc: BaseException | None, _: object) -> bool:
         outcome = "completed"
         if exc_type is not None:
@@ -126,6 +138,7 @@ class Run:
             "system",
             events.RUN_FINISHED,
             outcome=outcome,
+            **({} if (status := self._status(outcome)) is None else {"status": status}),
             error=None if exc is None else f"{type(exc).__name__}: {exc}",
             stop=self.control.snapshot(),
             elapsed_s=round(time.monotonic() - self._started, 3),

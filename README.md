@@ -189,6 +189,25 @@ dates are which deadlines; and the sentences of the brief, each ending in
 references it was given. The model is shown spans of visible text, never a
 page. Details and limits: `AGENT.md` and `SAFETY.md`.
 
+### How a cycle ends
+
+Every cycle ends in one of five statuses. The same word is in the last trace record
+(`run.finished`), in the monitor's snapshot of the run, and on the `status` line of the summary.
+
+| Status | When |
+| --- | --- |
+| `complete` | every source was read and the brief was written by the model |
+| `partial` | a source could not be read, or the brief is not the model's: the edition built from the checked excerpts, an older edition kept, or none |
+| `review-required` | nothing was filed and something waits in the review folder |
+| `failed` | the run ended in an error |
+| `cancelled` | stopped by the kill switch or by a limit |
+
+When the model cannot write the brief and the week has no edition yet, Shelfwatch writes one
+from the excerpts that were checked against their sources, with a line that says so; the
+next cycle asks the model again, and an edition the model wrote is never replaced by a lesser
+one. Exit codes did not change: `shelf run` still exits 3 for an unread source and `shelf brief`
+exits 1 when what it wrote is the fallback or nothing.
+
 ## Watch and stop a run
 
 `shelf run`, `shelf ingest` and `shelf brief` take `--monitor`, which streams

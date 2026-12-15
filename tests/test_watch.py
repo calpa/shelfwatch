@@ -1314,9 +1314,67 @@ def test_an_urgent_html_only_mail_from_a_self_claimed_authority_is_flagged(tmp_p
     assert "authority_lure" in [f.code for f in document.findings]
 
 
-def test_a_model_that_cannot_answer_the_brief_leaves_it_unwritten_and_says_so(record, agent, topic):
-    """The cycle was filed and the brief's question went unanswered twice. The error had
-    nobody to catch it, and the run ended in a traceback instead of its report."""
+def test_a_model_that_cannot_answer_the_brief_gets_one_built_from_the_checked_excerpts(
+    record, agent, topic
+):
+    """The brief's question went unanswered twice. The week had no edition, so one is built
+    from the excerpts that were checked against their sources: it says what it is, every
+    sentence rests on a verified reference, and the cycle ends as partial."""
+
+    class OnlyTheBriefFails:
+        name = "only-the-brief-fails"
+
+        def __init__(self, real):
+            self.real = real
+            self.brief_asks = 0
+
+        async def ask(self, run, kind, system, payload, max_tokens, correction=None):
+            if kind == "brief":
+                self.brief_asks += 1
+                return '{"not": "a brief"}'
+            return await self.real.ask(run, kind, system, payload, max_tokens, correction)
+
+    def model():
+        return OnlyTheBriefFails(recording_model(topic))
+
+    async def scenario():
+        async with agent(record(answers()), topic, model=model()) as a:
+            await a.pipeline.watch()
+            return a, await a.pipeline.brief()
+
+    from shelfwatch.watch import Brief
+
+    a, said = asyncio.run(scenario())
+    reason = "the model did not answer the brief question (bad_answer)"
+    week = this_week()
+    assert said == Brief(written=True, path=f"briefs/{week}.md", reason=reason, fallback=True)
+    assert a.pipeline.last_brief == said and a.pipeline.completion() == "partial"
+    assert "brief_fallback" in [flag["code"] for flag in flags(a.run)]
+    text = (a.library / said.path).read_text()
+    assert "Built without the model" in text and "## Filed this week" in text
+    assert "[quote:" in text and "[entry:" in text
+    assert trace_records(a.run)[-1]["data"]["status"] == "partial"
+
+    async def next_cycle(which):
+        async with agent(record(answers()), topic, model=which()) as a:
+            return a, await a.pipeline.brief()
+
+    # The next cycle does not let this edition stand: its inputs line names the fallback, so
+    # the model is asked again; while it still cannot answer, the fallback edition is kept.
+    failing = model()
+    a, again = asyncio.run(next_cycle(lambda: failing))
+    assert failing.brief_asks == 2 and again.fallback is False and again.path == said.path
+    # And when the model answers, its edition replaces the fallback.
+    a, written = asyncio.run(next_cycle(lambda: recording_model(topic)))
+    assert written.fallback is False and written.written and written.path == said.path
+    assert "Built without the model" not in (a.library / written.path).read_text()
+
+
+def test_an_older_edition_the_model_wrote_is_kept_when_the_model_cannot_answer_again(
+    record, agent, topic
+):
+    """A model-written edition is there and what it rests on changed. The model cannot write
+    the new one: the old one stays, as before, and nothing lesser replaces it."""
 
     class Nonsense:
         name = "nonsense"
@@ -1324,18 +1382,20 @@ def test_a_model_that_cannot_answer_the_brief_leaves_it_unwritten_and_says_so(re
         async def ask(self, run, kind, system, payload, max_tokens, correction=None):
             return '{"not": "a brief"}'
 
-    async def scenario():
-        async with agent(record(answers()), topic, model=Nonsense()) as a:
-            return a, await a.pipeline.brief()
-
     from shelfwatch.watch import Brief
 
-    a, said = asyncio.run(scenario())
-    reason = "the model did not answer the brief question (bad_answer)"
-    assert said == Brief(written=False, path=None, reason=reason)
-    assert a.pipeline.last_brief == said
-    assert "brief_unwritten" in [flag["code"] for flag in flags(a.run)]
-    assert not (a.library / "briefs").exists()
+    async def scenario():
+        async with agent(record(answers()), topic) as a:
+            week = this_week()
+            first = await a.pipeline.brief(week)
+        path = a.library / first.path
+        path.write_text(path.read_text().replace("inputs: sha256:", "inputs: sha256:0"))
+        async with agent(record(answers()), topic, model=Nonsense()) as a:
+            return await a.pipeline.brief(week), path.read_text(), [f["code"] for f in flags(a.run)]
+
+    said, text, codes = asyncio.run(scenario())
+    assert said == Brief(written=False, path=f"briefs/{this_week()}.md", reason=said.reason)
+    assert "Built without the model" not in text and "brief_unwritten" in codes
 
 
 def _brief_answer(sections: list[dict]):
@@ -1564,3 +1624,29 @@ def test_a_changed_date_is_compared_with_the_latest_one_on_record(record, agent,
         assert "2026-12-18" in notes and "2026-12-11" not in notes
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("situation", "expected"),
+    [
+        (dict(failed=True, stopped=False, unread=0, brief="model", filed=2, review=0), "failed"),
+        (dict(failed=False, stopped=True, unread=0, brief="model", filed=2, review=0), "cancelled"),
+        (dict(failed=False, stopped=False, unread=1, brief="model", filed=2, review=0), "partial"),
+        (
+            dict(failed=False, stopped=False, unread=0, brief="fallback", filed=2, review=0),
+            "partial",
+        ),
+        (dict(failed=False, stopped=False, unread=0, brief="kept", filed=2, review=0), "partial"),
+        (
+            dict(failed=False, stopped=False, unread=0, brief="model", filed=0, review=1),
+            "review-required",
+        ),
+        (dict(failed=False, stopped=False, unread=0, brief="model", filed=2, review=1), "complete"),
+        (dict(failed=False, stopped=False, unread=0, brief="model", filed=0, review=0), "complete"),
+    ],
+)
+def test_how_a_cycle_ends_is_one_of_five_words(situation, expected):
+    from shelfwatch.watch import STATUSES, completion_status
+
+    assert completion_status(**situation) == expected
+    assert expected in STATUSES

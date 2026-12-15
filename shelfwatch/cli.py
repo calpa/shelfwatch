@@ -367,6 +367,8 @@ async def _brief(pipeline: Pipeline, args: argparse.Namespace, write: Callable[[
 
 def _brief_said(result: Brief) -> str:
     """The brief line of a summary, in a form a person and a script can tell apart."""
+    if result.fallback:
+        return f"{result.path} (built without the model from the checked excerpts: {result.reason})"
     if result.written:
         return result.path
     if result.reason is None:
@@ -509,7 +511,9 @@ def _report(
         outcome = f"stopped by {state['actor']}: {state['reason'] or stopped}"
     elif unread:
         outcome = f"completed, {len(unread)} source{'s' if len(unread) > 1 else ''} unread"
-    if brief is not None and brief.reason is not None:
+    if brief is not None and brief.fallback:
+        outcome += "; brief built without the model from the checked excerpts"
+    elif brief is not None and brief.reason is not None:
         # Said in the outcome too, not only on the brief's own line: a cycle that kept its
         # exit code must not read as one whose brief was written.
         outcome += (
@@ -521,6 +525,7 @@ def _report(
     review = _review_names(run.settings.library_root)
     write(f"mode        {line}")
     write(f"outcome     {outcome}")
+    write(f"status      {_status(opened, stopped)}")
     if unread:
         write(f"sources     unread: {', '.join(unread)}")
     write(
@@ -538,6 +543,15 @@ def _report(
     check = verify(run.trace.path)
     chain = f"hash chain verifies, {check.events} events"
     write(f"trace       {run.trace.path} ({chain if check.ok else check.problems})")
+
+
+def _status(opened: _Opened, stopped: Stopped | BudgetExhausted | None) -> str:
+    """One of the five completion words for the summary. The cycle's own word unless the run
+    was stopped; `failed` is for an exception that was not a stop, which the summary sees
+    only when a caller reports it."""
+    if stopped is not None and not isinstance(stopped, (Stopped, BudgetExhausted)):
+        return "failed"
+    return opened.pipeline.completion()
 
 
 def _review_names(root: Path) -> list[str]:

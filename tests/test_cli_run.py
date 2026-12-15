@@ -464,25 +464,30 @@ def _failing_the_brief(monkeypatch) -> None:
     )
 
 
-def test_shelf_brief_alone_exits_nonzero_when_it_wrote_nothing(tmp_path, monkeypatch, capsys):
-    """A review found that the brief was not written, the reason was printed, and the command
-    still exited 0 with `outcome completed`. A scheduler reading the exit code took a missing
-    brief for a good one."""
+def test_shelf_brief_alone_exits_nonzero_when_what_it_wrote_is_the_fallback(
+    tmp_path, monkeypatch, capsys
+):
+    """The model could not write the brief, so the edition is the one built from the checked
+    excerpts. It is written and says what it is, and the command still exits 1: a scheduler
+    reading the exit code must not take the fallback for the model's brief."""
     env = example(tmp_path, monkeypatch)
     _failing_the_brief(monkeypatch)
     assert main(["brief"], environ=env) == 1
     out = capsys.readouterr().out
     reason = "the model did not answer the brief question (bad_answer)"
-    assert f"brief       not written: {reason}; no brief for the week" in out
-    assert "outcome     completed; brief not written" in out
-    assert not (tmp_path / "library" / "briefs").exists()
+    (brief,) = (tmp_path / "library" / "briefs").glob("*.md")
+    said = f"briefs/{brief.name} (built without the model from the checked excerpts: {reason})"
+    assert f"brief       {said}" in out
+    assert "outcome     completed; brief built without the model from the checked excerpts" in out
+    assert "status      partial" in out
+    assert "Built without the model" in brief.read_text()
 
 
-def test_a_cycle_keeps_its_exit_code_and_says_that_the_brief_was_not_written(
+def test_a_cycle_keeps_its_exit_code_and_says_that_the_brief_was_built_without_the_model(
     tmp_path, monkeypatch, capsys
 ):
     """The cycle's exit code is the sources': an unread source still exits 3, the sources
-    that could be read are filed, and the brief's failure is in the outcome."""
+    that could be read are filed, and the brief's fallback is in the outcome and the status."""
     env = example(tmp_path, monkeypatch)
     _failing_the_brief(monkeypatch)
     recorded_with(
@@ -494,8 +499,12 @@ def test_a_cycle_keeps_its_exit_code_and_says_that_the_brief_was_not_written(
     )
     assert main(["run", "--mock"], environ=env) == 3
     out = capsys.readouterr().out
-    assert "outcome     completed, 1 source unread; brief not written" in out
-    assert "brief       not written: the model did not answer the brief question" in out
+    assert (
+        "outcome     completed, 1 source unread; brief built without the model from the "
+        "checked excerpts" in out
+    )
+    assert "brief       briefs/" in out and "built without the model" in out
+    assert "status      partial" in out
 
 
 def test_an_older_brief_that_could_not_be_updated_is_said_to_be_kept(tmp_path, monkeypatch, capsys):
@@ -513,6 +522,7 @@ def test_an_older_brief_that_could_not_be_updated_is_said_to_be_kept(tmp_path, m
     reason = "the model did not answer the brief question (bad_answer)"
     assert f"brief       not updated: {reason}; the edition in briefs/{brief.name} kept" in out
     assert "outcome     completed; brief not updated, an older edition kept" in out
+    assert "status      partial" in out
 
 
 def test_a_stop_is_heard_while_a_local_document_is_being_parsed(tmp_path, monkeypatch):
