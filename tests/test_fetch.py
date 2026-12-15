@@ -6,7 +6,7 @@ from urllib.parse import quote
 import httpx
 import pytest
 
-from shelfwatch import events
+from shelfwatch import events, fetch
 from shelfwatch.config import Settings, download_ref
 from shelfwatch.control import Stopped
 from shelfwatch.fetch import Fetcher, FetchError
@@ -212,17 +212,20 @@ def test_too_many_redirects_stop(tmp_path, settings, public_resolver):
 
 
 @pytest.mark.parametrize(
-    ("answer", "rule"),
+    ("answer", "rule", "attempts"),
     [
-        (dict(status=404), "status"),
-        (dict(status=500), "status"),
-        (dict(content_type="application/json"), "content_type"),
-        (dict(error=httpx.ConnectError("connection refused")), "network"),
+        (dict(status=404), "status", 1),
+        (dict(status=500), "status", fetch.RETRY_ATTEMPTS),
+        (dict(content_type="application/json"), "content_type", 1),
+        (dict(error=httpx.ConnectError("connection refused")), "network", fetch.RETRY_ATTEMPTS),
     ],
 )
-def test_an_unusable_answer_is_a_named_failure_that_spent_its_unit(
-    tmp_path, settings, public_resolver, answer, rule
+def test_an_unusable_answer_is_a_named_failure_that_spent_its_units(
+    tmp_path, settings, public_resolver, monkeypatch, answer, rule, attempts
 ):
+    """A 4xx, a wrong type or a refused connection is the answer; a 5xx or a dropped
+    connection is asked again, and every attempt is paid for like a first one."""
+    monkeypatch.setattr(fetch, "RETRY_BASE_SECONDS", 0.001)
     transport, _calls = serve(**answer)
 
     async def scenario():
@@ -232,7 +235,69 @@ def test_an_unusable_answer_is_a_named_failure_that_spent_its_unit(
         assert failed.value.rule == rule
         trace = records(run)
         assert trace[-2]["event"] == events.TOOL_FAILED and trace[-2]["data"]["rule"] == rule
-        assert run.budget.fetches == 1 and run.budget.bytes_fetched == 0
+        assert run.budget.fetches == attempts and run.budget.bytes_fetched == 0
+        retries = [r for r in trace if r["event"] == events.FETCH_RETRY]
+        assert [r["data"]["attempt"] for r in retries] == list(range(1, attempts))
+
+    asyncio.run(scenario())
+
+
+def test_a_source_that_is_briefly_away_is_asked_again_with_a_longer_wait_each_time(
+    tmp_path, settings, public_resolver
+):
+    answers = iter([httpx.Response(503, text="later"), httpx.Response(429, text="later")])
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return next(
+            answers, httpx.Response(200, headers={"content-type": "text/html"}, content=HTML)
+        )
+
+    transport = httpx.MockTransport(handler)
+
+    async def scenario():
+        async with Run(settings, allowed_hosts={"arxiv.org"}, resolver=public_resolver) as run:
+            fetched = await Fetcher(run, transport=transport).get(ARXIV, "page")
+        assert fetched.body == HTML and len(calls) == 3
+        trace = records(run)
+        waits = [r["data"]["wait"] for r in trace if r["event"] == events.FETCH_RETRY]
+        assert waits == [fetch.RETRY_BASE_SECONDS, fetch.RETRY_BASE_SECONDS * 2]
+        reasons = [r["data"]["reason"] for r in trace if r["event"] == events.FETCH_RETRY]
+        assert reasons == ["status", "status"]
+        assert run.budget.fetches == 3
+        assert trace[-2]["event"] == events.TOOL_RESULT and trace[-2]["data"]["status"] == 200
+
+    asyncio.run(scenario())
+
+
+def test_the_stop_flag_ends_a_retry_wait_without_another_attempt(
+    tmp_path, settings, public_resolver, monkeypatch
+):
+    monkeypatch.setattr(fetch, "RETRY_BASE_SECONDS", 30)
+    transport, _calls = serve(error=httpx.ConnectTimeout("no answer"))
+
+    async def scenario():
+        async with Run(
+            settings, run_id="retry-stop", allowed_hosts={"arxiv.org"}, resolver=public_resolver
+        ) as run:
+            run.control.set_deadline(60)
+            fetcher = Fetcher(run, transport=transport)
+            task = asyncio.create_task(fetcher.get(ARXIV, "page"))
+            await asyncio.sleep(0.3)
+            run.stop("dashboard button")
+            with pytest.raises(Stopped):
+                await asyncio.wait_for(task, 5)
+            assert run.budget.fetches == 1  # the retry was never reserved
+            await fetcher.aclose()
+        assert [record["event"] for record in records(run)] == [
+            events.RUN_STARTED,
+            events.TOOL_CALL,
+            events.FETCH_RETRY,
+            events.RUN_STOP_REQUESTED,
+            events.TOOL_CANCELLED,
+            events.RUN_FINISHED,
+        ]
 
     asyncio.run(scenario())
 

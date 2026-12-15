@@ -11,6 +11,7 @@ TOOL_FAILED = "tool.failed"
 TOOL_CANCELLED = "tool.cancelled"
 FETCH_REDIRECT = "fetch.redirect"
 FETCH_ADDRESS_RETRY = "fetch.address_retry"
+FETCH_RETRY = "fetch.retry"
 
 POLICY_DENIED = "policy.denied"
 BUDGET_DENIED = "budget.denied"

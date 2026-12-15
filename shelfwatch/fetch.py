@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 import ssl
@@ -163,6 +164,39 @@ def _untrusting_context() -> ssl.SSLContext:
     return ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
+#: A transient failure is retried this many attempts in all. The wait doubles after each
+#: attempt and never exceeds the cap, so a source that is briefly away is asked again while a
+#: source that is down costs at most a few seconds.
+RETRY_ATTEMPTS = 3
+RETRY_BASE_SECONDS = 0.5
+RETRY_CAP_SECONDS = 4.0
+RETRY_STATUSES = frozenset({429, *range(500, 600)})
+
+
+def _transient(error: BaseException) -> str | None:
+    """Why this failure may be retried, or None when it may not. A refused certificate, a
+    refused host, a wrong type or a 4xx is the answer, not a hiccup."""
+    if isinstance(error, FetchError) and error.rule == "status":
+        code = error.detail.removeprefix("HTTP ").strip()
+        return "status" if code.isdigit() and int(code) in RETRY_STATUSES else None
+    if isinstance(error, (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError)):
+        return None if _untrusted(error) is not None else type(error).__name__
+    return None
+
+
+def _classify(error: BaseException) -> tuple[str, str]:
+    """The rule and the detail a failure is reported under. No secret and no address: the
+    type of the error is all that is named."""
+    if isinstance(error, FetchError):
+        return error.rule, error.detail
+    if isinstance(error, ResolutionError):
+        return "dns", str(error)
+    certificate = _untrusted(error)
+    if certificate is not None:
+        return "tls", certificate
+    return "network", type(error).__name__
+
+
 class Fetcher:
     """`get` runs one allowlisted request through the run's budget, policy, trace and stop flag."""
 
@@ -231,7 +265,9 @@ class Fetcher:
             await self._client.aclose()
 
     async def get(self, url: str, purpose: str) -> Fetched:
-        """One fetch spends one unit of the fetch budget at its first request, redirects too."""
+        """One fetch spends one fetch unit per attempt, redirects included, and is retried a
+        bounded number of times only when the failure is transient. Each retry waits longer
+        than the last, is recorded in the trace, and is charged like a first attempt."""
         run = self._run
         if purpose not in SPECS:
             raise FetchError("purpose", f"{purpose!r} is not one of {sorted(SPECS)}")
@@ -247,62 +283,44 @@ class Fetcher:
             target=_shown(url, purpose),
             purpose=purpose,
         )
-        current = url
-        hops = 0
-        status: int
-        content_type: str
-        declared_type: str
-        body: bytes
-        try:
-            while True:
+        attempt = 0
+        wait = RETRY_BASE_SECONDS
+        while True:
+            attempt += 1
+            try:
+                current, status, content_type, declared_type, body = await self._once(
+                    url, purpose, spec, call_id
+                )
+            except Stopped:
+                self._cancelled(call_id, url, purpose)
+                raise
+            except PolicyDenied as denied:
+                self._fail(call_id, denied.decision.rule, denied.decision.detail)
+                raise
+            except (FetchError, ResolutionError, httpx.HTTPError) as error:
+                rule, detail = _classify(error)
+                reason = _transient(error)
+                if reason is None or attempt >= RETRY_ATTEMPTS:
+                    raise self._fail(call_id, rule, detail) from error
+                run.trace.append(
+                    "tool",
+                    events.FETCH_RETRY,
+                    tool="fetch.get",
+                    call_id=call_id,
+                    target=_shown(url, purpose),
+                    attempt=attempt,
+                    wait=round(wait, 3),
+                    reason=reason,
+                )
                 try:
-                    addresses = await run.guard_url(current, _shown(current, purpose))
-                    self._check_tls(current)
-                    if hops == 0:
-                        run.budget.fetch_started()
-                    status, content_type, declared_type, body = await run.control.call(
-                        self._stream(current, spec, addresses, purpose)
-                    )
-                except _Redirect as redirect:
-                    hops += 1
-                    if hops > run.policy.max_redirects:
-                        raise self._fail(
-                            call_id, "redirects", f"more than {run.policy.max_redirects} redirects"
-                        ) from None
-                    following = urljoin(current, redirect.location)
-                    run.trace.append(
-                        "agent",
-                        events.FETCH_REDIRECT,
-                        **{"from": _shown(current, purpose), "to": _shown(following, purpose)},
-                    )
-                    current = following
-                    continue
-                except FetchError as error:
-                    raise self._fail(call_id, error.rule, error.detail) from error
-                except ResolutionError as error:
-                    raise self._fail(call_id, "dns", str(error)) from error
-                except httpx.ConnectError as error:
-                    certificate = _untrusted(error)
-                    if certificate is not None:
-                        raise self._fail(call_id, "tls", certificate) from error
-                    raise self._fail(call_id, "network", type(error).__name__) from error
-                except httpx.HTTPError as error:
-                    raise self._fail(call_id, "network", type(error).__name__) from error
-                if purpose == "pdf" and not body.startswith(b"%PDF-"):
-                    raise self._fail(call_id, "magic", "the body does not start with %PDF-")
-                break
-        except Stopped:
-            run.trace.append(
-                "tool",
-                events.TOOL_CANCELLED,
-                tool="fetch.get",
-                call_id=call_id,
-                target=_shown(current, purpose),
-            )
-            raise
-        except PolicyDenied as denied:
-            self._fail(call_id, denied.decision.rule, denied.decision.detail)
-            raise
+                    await run.control.call(asyncio.sleep(wait))
+                except Stopped:
+                    self._cancelled(call_id, url, purpose)
+                    raise
+                wait = min(wait * 2, RETRY_CAP_SECONDS)
+                run.reserve_fetch()
+                continue
+            break
         run.budget.fetch_bytes(len(body))
         digest = hashlib.sha256(body).hexdigest()
         run.trace.append(
@@ -321,6 +339,41 @@ class Fetcher:
             sha256=digest,
             declared_type=declared_type,
         )
+
+    async def _once(
+        self, url: str, purpose: str, spec: FetchSpec, call_id: str
+    ) -> tuple[str, int, str, str, bytes]:
+        """One attempt: the allowlist and the address check, then the request, following
+        redirects under the policy's limit. Raises without tracing; `get` records the outcome."""
+        run = self._run
+        current = url
+        hops = 0
+        while True:
+            try:
+                addresses = await run.guard_url(current, _shown(current, purpose))
+                self._check_tls(current)
+                if hops == 0:
+                    run.budget.fetch_started()
+                status, content_type, declared_type, body = await run.control.call(
+                    self._stream(current, spec, addresses, purpose)
+                )
+            except _Redirect as redirect:
+                hops += 1
+                if hops > run.policy.max_redirects:
+                    raise FetchError(
+                        "redirects", f"more than {run.policy.max_redirects} redirects"
+                    ) from None
+                following = urljoin(current, redirect.location)
+                run.trace.append(
+                    "agent",
+                    events.FETCH_REDIRECT,
+                    **{"from": _shown(current, purpose), "to": _shown(following, purpose)},
+                )
+                current = following
+                continue
+            if purpose == "pdf" and not body.startswith(b"%PDF-"):
+                raise FetchError("magic", "the body does not start with %PDF-")
+            return current, status, content_type, declared_type, body
 
     async def _stream(
         self, url: str, spec: FetchSpec, addresses: tuple[str, ...], purpose: str
@@ -394,6 +447,15 @@ class Fetcher:
         if parts.scheme == "https":
             request.extensions["sni_hostname"] = host
         return request
+
+    def _cancelled(self, call_id: str, url: str, purpose: str) -> None:
+        self._run.trace.append(
+            "tool",
+            events.TOOL_CANCELLED,
+            tool="fetch.get",
+            call_id=call_id,
+            target=_shown(url, purpose),
+        )
 
     def _fail(self, call_id: str, rule: str, detail: str) -> FetchError:
         """Trace the failure of this call, then hand back the error to raise."""
